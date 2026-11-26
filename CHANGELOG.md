@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+* Searches across merged indexes (`mergeIndex`) now score every index with term statistics summed over all of them, so results rank as they would in one index built over every site. A query term found in any merged index is now required in every index, as it is in a single index. Multisite rankings change; single-index searches are unchanged.
+
 ## v1.6.0 (November 1, 2026)
 
 
