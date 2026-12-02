@@ -4,13 +4,10 @@ import type {
   TextDirection,
 } from "../types";
 
-// @ts-expect-error - glob import handled by esbuild-plugin-import-glob
-import * as translationFiles from "../../translations/*.json";
+import en from "../../translations/en.json";
 import { parse as parseBCP47 } from "bcp-47";
 
 const translations: Record<string, TranslationStrings> = {};
-const filenames = translationFiles.filenames as string[];
-const contents = translationFiles.default as TranslationFile[];
 
 /**
  * Add or replace translations for a specific language.
@@ -24,11 +21,8 @@ export function addTranslations(lang: string, file: TranslationFile): void {
   };
 }
 
-for (let i = 0; i < filenames.length; i++) {
-  const match = filenames[i].match(/([^\/]+)\.json$/);
-  if (!match) continue;
-  addTranslations(match[1], contents[i]);
-}
+// English is always available as fallback language.
+addTranslations("en", en as TranslationFile);
 
 /**
  * Get translations for a given language code.

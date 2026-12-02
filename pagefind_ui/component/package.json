@@ -5,6 +5,7 @@
   "sideEffects": [
     "*.css",
     "./component-ui.ts",
+    "./all-translations.ts",
     "./components/*.ts",
     "./npm_dist/**/*.mjs",
     "./npm_dist/**/*.cjs"
