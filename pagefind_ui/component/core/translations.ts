@@ -12,15 +12,22 @@ const translations: Record<string, TranslationStrings> = {};
 const filenames = translationFiles.filenames as string[];
 const contents = translationFiles.default as TranslationFile[];
 
+/**
+ * Add or replace translations for a specific language.
+ */
+export function addTranslations(lang: string, file: TranslationFile): void {
+  const key = lang.toLowerCase();
+  translations[key] = {
+    language: key,
+    direction: file.direction === "rtl" ? "rtl" : "ltr",
+    ...file.strings,
+  };
+}
+
 for (let i = 0; i < filenames.length; i++) {
   const match = filenames[i].match(/([^\/]+)\.json$/);
   if (!match) continue;
-  const lang = match[1];
-  translations[lang] = {
-    language: lang,
-    direction: contents[i].direction || "ltr",
-    ...contents[i].strings,
-  };
+  addTranslations(match[1], contents[i]);
 }
 
 /**

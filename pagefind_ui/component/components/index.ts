@@ -1,4 +1,8 @@
-export { getInstanceManager, configureInstance } from "./instance-manager";
+export {
+  getInstanceManager,
+  configureInstance,
+  registerTranslations,
+} from "./instance-manager";
 
 import { registerFunction } from "adequate-little-templates";
 

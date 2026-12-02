@@ -189,6 +189,23 @@ instance.setTranslations({
 });
 ```
 
+### Registering Languages
+
+To add support for a language or replace an existing one, register its translations. See the [English translation file](https://github.com/pagefind/pagefind/blob/main/pagefind_ui/translations/en.json) for required keys.
+
+```javascript
+import { registerTranslations } from '@pagefind/component-ui';
+
+registerTranslations('hy', {
+  direction: 'ltr',
+  strings: {
+    placeholder: '...',
+    zero_results: '...',
+    // ...
+  }
+});
+```
+
 ## Announcing to Screen Readers
 
 For accessible custom components, use the instance's announcer:

@@ -1,5 +1,6 @@
 import { Instance } from "../core/instance";
-import type { InstanceOptions } from "../types";
+import { addTranslations } from "../core/translations";
+import type { InstanceOptions, TranslationFile } from "../types";
 
 class InstanceManager {
   private instances: Map<string, Instance> = new Map();
@@ -87,4 +88,21 @@ export function configureInstance(
   }
 
   return manager.getInstance(name, options);
+}
+
+/**
+ * Register translations for a specific language (replacing any existing ones
+ * for that language) and update all instances using a matching language.
+ */
+export function registerTranslations(
+  lang: string,
+  file: TranslationFile,
+): void {
+  addTranslations(lang, file);
+
+  const manager = getInstanceManager();
+
+  for (const name of manager.getInstanceNames()) {
+    manager.getInstance(name).refreshLanguage();
+  }
 }
