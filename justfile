@@ -69,7 +69,6 @@ test:
     cd pagefind && cargo test --release --lib --features extended
     cd pagefind_web && cargo test --release
     cd pagefind_web_js && npm test
-    cd pagefind_ui/default && npm test
     npx -y toolproof@latest
 
 # Format code

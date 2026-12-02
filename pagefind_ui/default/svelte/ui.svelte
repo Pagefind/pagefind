@@ -6,7 +6,6 @@
   import ResultWithSubs from "./result_with_subs.svelte";
   import Filters from "./filters.svelte";
   import Reset from "./reset.svelte";
-  import { loadPagefind } from "./load.js";
 
   import * as translationFiles from "../../translations/*.json";
 
@@ -120,8 +119,32 @@
     if (initializing) return;
     initializing = true;
     if (!pagefind) {
-      const imported_pagefind = await loadPagefind(base_path);
-      if (!imported_pagefind) return;
+      let imported_pagefind;
+      try {
+        imported_pagefind = await import(`${base_path}pagefind.js`);
+      } catch (e) {
+        console.error(e);
+        console.error(
+          [
+            `Pagefind couldn't be loaded from ${base_path}pagefind.js`,
+            `You can configure this by passing a bundlePath option to PagefindUI`,
+          ].join("\n")
+        );
+        // Important: Check that the element is indeed a <script> node, to avoid a DOM clobbering vulnerability
+        if (
+          document?.currentScript &&
+          document.currentScript.tagName.toUpperCase() === "SCRIPT"
+        ) {
+          console.error(
+            `[DEBUG: Loaded from ${
+              document.currentScript.src ?? "bad script location"
+            }]`
+          );
+        } else {
+          console.error("no known script location");
+        }
+        return;
+      }
 
       if (!excerpt_length) {
         excerpt_length = show_sub_results ? 12 : 30;
