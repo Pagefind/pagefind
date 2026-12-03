@@ -10,6 +10,21 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 const { version } = require("./package.json");
 
+// Relative imports with any folders and no file extension.
+const relativeImportFilter = /^\.\.?\/(.*\/)?[^./]+$/;
+
+// Keep relative imports external with the `.mjs` extension instead of copying
+// them into the bundle so all components import the same module.
+const externalRelativeImportsPlugin = {
+  name: "external-relative-imports",
+  setup(build) {
+    build.onResolve({ filter: relativeImportFilter }, (args) => ({
+      path: `${args.path}.mjs`,
+      external: true,
+    }));
+  },
+};
+
 const serve = async () => {
   const esbuildOptions = {
     outdir: path.join(__dirname, "_dev_files/pagefind"),
@@ -80,6 +95,23 @@ const build = async () => {
   };
   const compiledMJS = await esbuild.build(esbuildModuleOptions);
   console.log("ESM Build:", compiledMJS);
+
+  // Unbundled ESM build so consumers only bundle the components they import.
+  const esbuildUnbundledOptions = {
+    write: true,
+    bundle: true,
+    entryPoints: ["component-ui-core.ts", "components/*.ts", "core/*.ts"],
+    absWorkingDir: __dirname,
+    outbase: __dirname,
+    outdir: path.join(__dirname, `npm_dist/modules/`),
+    outExtension: { ".js": ".mjs" },
+    format: "esm",
+    platform: "neutral",
+    packages: "external",
+    plugins: [externalRelativeImportsPlugin],
+  };
+  const compiledUnbundled = await esbuild.build(esbuildUnbundledOptions);
+  console.log("Unbundled ESM Build:", compiledUnbundled);
 
   fs.copyFileSync(
     path.join(__dirname, "css/pagefind-component-ui.css"),

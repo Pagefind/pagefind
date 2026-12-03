@@ -1,0 +1,64 @@
+name: Web Components Tests > Individual imports share registered translations
+steps:
+  - step: I have the environment variable "PAGEFIND_SITE" set to "public"
+  - step: I have a "package.json" file with the content {json}
+    json: |-
+      {
+          "name": "test",
+          "type": "module",
+          "version": "1.0.0",
+          "private": true,
+          "dependencies": {
+              "@pagefind/component-ui": "file:%toolproof_process_directory%/pagefind_ui/component"
+          }
+      }
+  - step: I have a "search.js" file with the content {js}
+    js: |-
+      import { registerTranslations } from "@pagefind/component-ui/core";
+
+      import "@pagefind/component-ui/components/config";
+      import "@pagefind/component-ui/components/input";
+      import "@pagefind/component-ui/components/summary";
+      import "@pagefind/component-ui/components/results";
+
+      registerTranslations("fr", {
+          strings: {
+              zero_results: "[SEARCH_TERM] yielded nothing"
+          }
+      });
+  - step: I have a "public/index.html" file with the content {html}
+    html: |-
+      <!DOCTYPE html>
+      <html lang="fr">
+          <head>
+              <link href="/pagefind/pagefind-component-ui.css" rel="stylesheet">
+          </head>
+          <body>
+              <pagefind-config preload></pagefind-config>
+              <pagefind-input></pagefind-input>
+              <pagefind-summary></pagefind-summary>
+              <pagefind-results></pagefind-results>
+              <script src="/search.js" type="module"></script>
+          </body>
+      </html>
+  - step: I have a "public/cat/index.html" file with the content {html}
+    html: >-
+      <!DOCTYPE html><html
+      lang="fr"><head></head><body><h1>world</h1></body></html>
+  - step: I run "npm i"
+  - step: I run "node %toolproof_process_directory%/pagefind_ui/component/node_modules/esbuild/bin/esbuild search.js --bundle --format=esm --outfile=public/search.js"
+  - macro: I run Pagefind
+  - step: stdout should contain "Running Pagefind"
+  - step: The file "public/pagefind/pagefind.js" should not be empty
+  - step: I serve the directory "public"
+  - step: In my browser, I load "/"
+  - step: In my browser, I click the selector "pagefind-input input"
+  - step: In my browser, I type "garbage"
+  - step: In my browser, the console should be empty
+  - snapshot: In my browser, the result of {js}
+    js: |-
+      let summary = await toolproof.querySelector("pagefind-summary");
+      await toolproof.waitFor(() => summary.textContent.includes("yielded nothing"));
+      return summary.textContent.trim();
+    snapshot_content: |-
+      ╎garbage yielded nothing

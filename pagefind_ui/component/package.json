@@ -45,6 +45,14 @@
       "import": "./npm_dist/mjs/component-ui.mjs",
       "require": "./npm_dist/cjs/component-ui.cjs"
     },
+    "./core": {
+      "types": "./npm_dist/types/component-ui-core.d.ts",
+      "import": "./npm_dist/modules/component-ui-core.mjs"
+    },
+    "./components/*": {
+      "types": "./npm_dist/types/components/pagefind-*.d.ts",
+      "import": "./npm_dist/modules/components/pagefind-*.mjs"
+    },
     "./css": "./css/pagefind-component-ui.css",
     "./css/pagefind-component-ui.css": "./css/pagefind-component-ui.css"
   }
