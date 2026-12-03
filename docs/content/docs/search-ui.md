@@ -32,6 +32,8 @@ Import the CSS and components in your JavaScript:
 import '@pagefind/component-ui';
 import '@pagefind/component-ui/css';
 ```
+
+To only include the components and translations your site uses, see [Individual imports](/docs/individual-imports/).
 {{< /tab >}}
 {{< /tabs >}}
 

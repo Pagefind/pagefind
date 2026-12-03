@@ -38,6 +38,8 @@ main:
         drilldown: true
       - label: Component UI config
         path: /docs/search-ui-config/
+      - label: Individual imports
+        path: /docs/individual-imports/
       - label: CSS Variables
         path: /docs/css-variables/
       - label: Custom Components
