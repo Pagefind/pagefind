@@ -1,4 +1,7 @@
 name: Web Components Tests > Individual imports only include imported components and English
+platforms:
+  - linux
+  - mac
 steps:
   - step: I have the environment variable "PAGEFIND_SITE" set to "public"
   - step: I have a "package.json" file with the content {json}
@@ -8,8 +11,12 @@ steps:
           "type": "module",
           "version": "1.0.0",
           "private": true,
+          "scripts": {
+              "build": "esbuild search.js --bundle --format=esm --outfile=public/search.js"
+          },
           "dependencies": {
-              "@pagefind/component-ui": "file:%toolproof_process_directory%/pagefind_ui/component"
+              "@pagefind/component-ui": "file:%toolproof_process_directory%/pagefind_ui/component",
+              "esbuild": "file:%toolproof_process_directory%/pagefind_ui/component/node_modules/esbuild"
           }
       }
   - step: I have a "search.js" file with the content {js}
@@ -38,7 +45,7 @@ steps:
       <!DOCTYPE html><html
       lang="fr"><head></head><body><h1>world</h1></body></html>
   - step: I run "npm i"
-  - step: I run "node %toolproof_process_directory%/pagefind_ui/component/node_modules/esbuild/bin/esbuild search.js --bundle --format=esm --outfile=public/search.js"
+  - step: I run "npm run build"
   - macro: I run Pagefind
   - step: stdout should contain "Running Pagefind"
   - step: The file "public/pagefind/pagefind.js" should not be empty

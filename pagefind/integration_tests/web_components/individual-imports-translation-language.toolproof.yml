@@ -1,4 +1,7 @@
 name: Web Components Tests > Individual imports find translation language
+platforms:
+  - linux
+  - mac
 steps:
   - step: I have a "package.json" file with the content {json}
     json: |-
