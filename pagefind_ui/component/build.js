@@ -96,11 +96,18 @@ const build = async () => {
   const compiledMJS = await esbuild.build(esbuildModuleOptions);
   console.log("ESM Build:", compiledMJS);
 
+  const translationsDir = path.join(__dirname, "../translations");
+
   // Unbundled ESM build so consumers only bundle the components they import.
   const esbuildUnbundledOptions = {
     write: true,
     bundle: true,
-    entryPoints: ["component-ui-core.ts", "components/*.ts", "core/*.ts"],
+    entryPoints: [
+      "component-ui-core.ts",
+      "component-ui-translations.ts",
+      "components/*.ts",
+      "core/*.ts",
+    ],
     absWorkingDir: __dirname,
     outbase: __dirname,
     outdir: path.join(__dirname, `npm_dist/modules/`),
@@ -108,17 +115,23 @@ const build = async () => {
     format: "esm",
     platform: "neutral",
     packages: "external",
+    define: {
+      PAGEFIND_TRANSLATION_LANGUAGES: JSON.stringify(
+        fs
+          .readdirSync(translationsDir)
+          .filter((file) => file.endsWith(".json"))
+          .map((file) => path.basename(file, ".json")),
+      ),
+    },
     plugins: [externalRelativeImportsPlugin],
   };
   const compiledUnbundled = await esbuild.build(esbuildUnbundledOptions);
   console.log("Unbundled ESM Build:", compiledUnbundled);
 
   // Copy translations so each language can be imported individually.
-  fs.cpSync(
-    path.join(__dirname, "../translations"),
-    path.join(__dirname, "npm_dist/translations"),
-    { recursive: true },
-  );
+  fs.cpSync(translationsDir, path.join(__dirname, "npm_dist/translations"), {
+    recursive: true,
+  });
 
   fs.copyFileSync(
     path.join(__dirname, "css/pagefind-component-ui.css"),
