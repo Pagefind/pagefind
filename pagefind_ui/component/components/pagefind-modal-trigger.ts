@@ -162,7 +162,7 @@ export class PagefindModalTrigger extends PagefindElement {
   handleModalClose(): void {
     if (this.buttonEl) {
       this.buttonEl.setAttribute("aria-expanded", "false");
-      this.buttonEl.focus();
+      this.buttonEl.focus({ preventScroll: true });
     }
   }
 

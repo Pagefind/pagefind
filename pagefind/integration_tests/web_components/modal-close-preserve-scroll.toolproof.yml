@@ -1,0 +1,45 @@
+name: Web Components Tests > Closing the modal preserves the page scroll position
+steps:
+  - step: I have the environment variable "PAGEFIND_SITE" set to "public"
+  - step: I have a "public/index.html" file with the content {html}
+    html: |-
+      <!DOCTYPE html><html lang="en"><head>
+      <link href="/pagefind/pagefind-component-ui.css" rel="stylesheet">
+      </head><body>
+      <pagefind-config preload></pagefind-config>
+      <pagefind-modal-trigger shortcut="/"></pagefind-modal-trigger>
+      <pagefind-modal></pagefind-modal>
+      <h1>Long page</h1>
+      <div style="height: 2000px"></div>
+      <p id="reading">Continue reading here.</p>
+      <div style="height: 2000px"></div>
+      <script src="/pagefind/pagefind-component-ui.js" type="module"></script>
+      </body></html>
+  - macro: I run Pagefind
+  - step: I serve the directory "public"
+  - step: In my browser, I load "/"
+  - step: In my browser, I click the selector "#reading"
+  - step: In my browser, I evaluate {js}
+    js: |-
+      let trigger = await toolproof.querySelector("pagefind-modal-trigger button");
+      toolproof.assert(document.activeElement !== trigger, "The trigger should not already have focus");
+      toolproof.assert(trigger.getBoundingClientRect().bottom < 0, "The trigger should be above the viewport");
+      window.readingScrollY = window.scrollY;
+  - step: In my browser, I press the "/" key
+  - step: In my browser, I evaluate {js}
+    js: |-
+      let dialog = await toolproof.querySelector("pagefind-modal dialog");
+      let input = await toolproof.querySelector("pagefind-modal input");
+      await toolproof.waitFor(() => dialog.open && document.activeElement === input);
+      let trigger = await toolproof.querySelector("pagefind-modal-trigger button");
+      toolproof.assert(trigger.getAttribute("aria-expanded") === "true", "The trigger should announce the open modal");
+  - step: In my browser, I press the "Escape" key
+  - step: In my browser, I evaluate {js}
+    js: |-
+      let dialog = await toolproof.querySelector("pagefind-modal dialog");
+      let trigger = await toolproof.querySelector("pagefind-modal-trigger button");
+      await toolproof.waitFor(() => !dialog.open && document.activeElement === trigger);
+      toolproof.assert(trigger.getAttribute("aria-expanded") === "false", "The trigger should announce the closed modal");
+      toolproof.assert(window.scrollY === window.readingScrollY,
+        `Closing the modal should preserve scrollY ${window.readingScrollY}, got ${window.scrollY}`);
+  - step: In my browser, the console should be empty
