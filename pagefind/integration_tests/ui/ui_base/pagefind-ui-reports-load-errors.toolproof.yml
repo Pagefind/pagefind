@@ -1,0 +1,33 @@
+name: Base UI Tests > Pagefind UI reports bundle load errors
+steps:
+  - ref: ./background.toolproof.yml
+  - step: I have a "public/cat/index.html" file with the content {html}
+    html: >-
+      <!DOCTYPE html><html
+      lang="en"><head></head><body><h1>world</h1></body></html>
+  - macro: I run Pagefind
+  - step: stdout should contain "Running Pagefind"
+  - step: The file "public/pagefind/pagefind.js" should not be empty
+  - step: I serve the directory "public"
+  - step: In my browser, I load "/"
+  - step: In my browser, the console should be empty
+  - step: In my browser, I evaluate {js}
+    js: |-
+      window.pui.destroy();
+      window.pui = new PagefindUI({ element: "#search", bundlePath: "/missing/" });
+      window.loadErrors = [];
+      window.unhandledRejections = [];
+      console.error = (...args) => window.loadErrors.push(args.map(String).join(" "));
+      window.addEventListener("unhandledrejection", (event) => {
+        window.unhandledRejections.push(String(event.reason));
+      });
+      const input = await toolproof.querySelector(".pagefind-ui__search-input");
+      input.focus();
+      await toolproof.waitFor(() => window.loadErrors.length > 1 || window.unhandledRejections.length);
+  - step: In my browser, I evaluate {js}
+    js: |-
+      toolproof.assert_eq(window.unhandledRejections.join("\n"), "");
+      toolproof.assert_eq(window.loadErrors[1], "Pagefind couldn't be loaded from /missing/pagefind.js\nYou can configure this by passing a bundlePath option to PagefindUI");
+      toolproof.assert(window.loadErrors[0].includes("/missing/pagefind.js"));
+      toolproof.assert_eq(window.loadErrors[2], "no known script location");
+      toolproof.assert_eq(window.loadErrors.length, 3);

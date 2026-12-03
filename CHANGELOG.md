@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+* Fixed the default UI throwing a secondary error instead of reporting the bundle path when `pagefind.js` fails to load.
+
 ## v1.6.0 (November 1, 2026)
 
 
