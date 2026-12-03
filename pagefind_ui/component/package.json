@@ -53,6 +53,10 @@
       "types": "./npm_dist/types/components/pagefind-*.d.ts",
       "import": "./npm_dist/modules/components/pagefind-*.mjs"
     },
+    "./translations/*": {
+      "types": "./npm_dist/types/translation-file-entry.d.ts",
+      "default": "./npm_dist/translations/*.json"
+    },
     "./css": "./css/pagefind-component-ui.css",
     "./css/pagefind-component-ui.css": "./css/pagefind-component-ui.css"
   }

@@ -113,6 +113,13 @@ const build = async () => {
   const compiledUnbundled = await esbuild.build(esbuildUnbundledOptions);
   console.log("Unbundled ESM Build:", compiledUnbundled);
 
+  // Copy translations so each language can be imported individually.
+  fs.cpSync(
+    path.join(__dirname, "../translations"),
+    path.join(__dirname, "npm_dist/translations"),
+    { recursive: true },
+  );
+
   fs.copyFileSync(
     path.join(__dirname, "css/pagefind-component-ui.css"),
     path.join(
