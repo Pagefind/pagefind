@@ -21,7 +21,7 @@ Setting the [force language](/docs/config-options/#force-language) option when i
 
 Pagefind will work automatically for any language. Explicit language support improves the quality of search results and the Pagefind UI.
 
-If word stemming is unsupported, search results won't match across root words. If UI translations are unsupported, the Pagefind UI will be shown in English.
+If word stemming is unsupported, search results won't match across root words. If UI translations are unsupported, the Pagefind UI will be shown in English. When using the Component UI, you can also [register your own translations](/docs/custom-components/#registering-languages).
 
 | Language          | UI Translations | Word Stemming |
 |-------------------|-----------------|---------------|

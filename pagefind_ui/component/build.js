@@ -10,6 +10,21 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 const { version } = require("./package.json");
 
+// Relative imports with any folders and no file extension.
+const relativeImportFilter = /^\.\.?\/(.*\/)?[^./]+$/;
+
+// Keep relative imports external with the `.mjs` extension instead of copying
+// them into the bundle so all components import the same module.
+const externalRelativeImportsPlugin = {
+  name: "external-relative-imports",
+  setup(build) {
+    build.onResolve({ filter: relativeImportFilter }, (args) => ({
+      path: `${args.path}.mjs`,
+      external: true,
+    }));
+  },
+};
+
 const serve = async () => {
   const esbuildOptions = {
     outdir: path.join(__dirname, "_dev_files/pagefind"),
@@ -80,6 +95,43 @@ const build = async () => {
   };
   const compiledMJS = await esbuild.build(esbuildModuleOptions);
   console.log("ESM Build:", compiledMJS);
+
+  const translationsDir = path.join(__dirname, "../translations");
+
+  // Unbundled ESM build so consumers only bundle the components they import.
+  const esbuildUnbundledOptions = {
+    write: true,
+    bundle: true,
+    entryPoints: [
+      "component-ui-core.ts",
+      "component-ui-translations.ts",
+      "components/*.ts",
+      "core/*.ts",
+    ],
+    absWorkingDir: __dirname,
+    outbase: __dirname,
+    outdir: path.join(__dirname, `npm_dist/modules/`),
+    outExtension: { ".js": ".mjs" },
+    format: "esm",
+    platform: "neutral",
+    packages: "external",
+    define: {
+      PAGEFIND_TRANSLATION_LANGUAGES: JSON.stringify(
+        fs
+          .readdirSync(translationsDir)
+          .filter((file) => file.endsWith(".json"))
+          .map((file) => path.basename(file, ".json")),
+      ),
+    },
+    plugins: [externalRelativeImportsPlugin],
+  };
+  const compiledUnbundled = await esbuild.build(esbuildUnbundledOptions);
+  console.log("Unbundled ESM Build:", compiledUnbundled);
+
+  // Copy translations so each language can be imported individually.
+  fs.cpSync(translationsDir, path.join(__dirname, "npm_dist/translations"), {
+    recursive: true,
+  });
 
   fs.copyFileSync(
     path.join(__dirname, "css/pagefind-component-ui.css"),

@@ -4,6 +4,7 @@
 export {
   getInstanceManager,
   configureInstance,
+  registerTranslations,
 } from "./components/instance-manager";
 
 // Component class types (using `export type` avoids executing the module)

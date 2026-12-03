@@ -5,6 +5,7 @@
   "sideEffects": [
     "*.css",
     "./component-ui.ts",
+    "./all-translations.ts",
     "./components/*.ts",
     "./npm_dist/**/*.mjs",
     "./npm_dist/**/*.cjs"
@@ -43,6 +44,22 @@
       "types": "./npm_dist/types/types-entry.d.ts",
       "import": "./npm_dist/mjs/component-ui.mjs",
       "require": "./npm_dist/cjs/component-ui.cjs"
+    },
+    "./core": {
+      "types": "./npm_dist/types/component-ui-core.d.ts",
+      "import": "./npm_dist/modules/component-ui-core.mjs"
+    },
+    "./components/*": {
+      "types": "./npm_dist/types/components/pagefind-*.d.ts",
+      "import": "./npm_dist/modules/components/pagefind-*.mjs"
+    },
+    "./translations": {
+      "types": "./npm_dist/types/component-ui-translations.d.ts",
+      "import": "./npm_dist/modules/component-ui-translations.mjs"
+    },
+    "./translations/*": {
+      "types": "./npm_dist/types/translation-file-entry.d.ts",
+      "default": "./npm_dist/translations/*.json"
     },
     "./css": "./css/pagefind-component-ui.css",
     "./css/pagefind-component-ui.css": "./css/pagefind-component-ui.css"

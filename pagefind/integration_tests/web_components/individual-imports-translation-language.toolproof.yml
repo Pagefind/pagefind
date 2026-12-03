@@ -1,0 +1,40 @@
+name: Web Components Tests > Individual imports find translation language
+platforms:
+  - linux
+  - mac
+steps:
+  - step: I have a "package.json" file with the content {json}
+    json: |-
+      {
+          "name": "test",
+          "type": "module",
+          "version": "1.0.0",
+          "private": true,
+          "dependencies": {
+              "@pagefind/component-ui": "file:%toolproof_process_directory%/pagefind_ui/component"
+          }
+      }
+  - step: I have a "index.js" file with the content {js}
+    js: |-
+      import { getTranslationLanguage } from "@pagefind/component-ui/translations";
+
+      const langs = [
+        "fr",    // Exact match
+        "fr-CA", // Fallbacks to the language without a matching region
+        "zh-TW", // Uses the most specific file match
+        "en-GB", // Returns English like any other language
+        "xyz",   // Returns undefined when there is no matching language
+      ];
+
+      for (const lang of langs) {
+        console.log(`${lang} - ${getTranslationLanguage(lang)}`);
+      }
+  - step: I run "npm i"
+  - step: I run "node index.js"
+  - snapshot: stdout
+    snapshot_content: |-
+      ╎fr - fr
+      ╎fr-CA - fr
+      ╎zh-TW - zh-tw
+      ╎en-GB - en
+      ╎xyz - undefined

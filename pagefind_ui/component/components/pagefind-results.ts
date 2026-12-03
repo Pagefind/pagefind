@@ -1,6 +1,10 @@
 import { PagefindElement } from "./base-element";
 import { Instance } from "../core/instance";
-import { compile, type Template } from "adequate-little-templates";
+import {
+  compile,
+  registerFunction,
+  type Template,
+} from "adequate-little-templates";
 import type {
   PagefindSearchResult,
   PagefindRawResult,
@@ -20,6 +24,19 @@ interface ResultTemplateData {
     show_images: boolean;
   };
 }
+
+registerFunction("resolveUrl", (url, pageUrl) => {
+  const s = String(url ?? "");
+  if (!s || /^[a-z][a-z0-9+.-]*:/i.test(s) || /^\/\//.test(s)) return s;
+  try {
+    const resolved = new URL(s, new URL(String(pageUrl ?? "/"), "https://p"));
+    return resolved.origin === "https://p"
+      ? resolved.pathname + resolved.search + resolved.hash
+      : resolved.href;
+  } catch {
+    return s;
+  }
+});
 
 const templateNodes = (templateResult: TemplateResult): Node[] => {
   if (templateResult instanceof Element) {

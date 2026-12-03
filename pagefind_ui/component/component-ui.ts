@@ -1,3 +1,7 @@
+// Import all translations before components to ensure all languages are
+// available when components are initialized.
+import "./all-translations";
+
 import * as PagefindComponents from "./components/index";
 
 declare global {

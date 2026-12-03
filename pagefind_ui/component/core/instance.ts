@@ -92,7 +92,7 @@ export class Instance {
   private _processTerm: ProcessTerm | null = null;
   private _userTranslations: Record<string, string> = {};
   private _direction: TextDirection = "ltr";
-  private _languageSet: boolean = false;
+  private _requestedLanguage: string | undefined;
 
   private _announcer: Announcer;
 
@@ -491,7 +491,7 @@ export class Instance {
    * Auto-detect the language of this html page, unless one has already been set.
    */
   ensureLanguage(): void {
-    if (!this._languageSet) {
+    if (!this._requestedLanguage) {
       this.setLanguage();
     }
   }
@@ -504,9 +504,25 @@ export class Instance {
       langCode = document?.documentElement?.lang || "en";
     }
 
+    this._requestedLanguage = langCode;
     this._translations = getTranslations(langCode);
     this._direction = (this._translations.direction as TextDirection) || "ltr";
-    this._languageSet = true;
+
+    this.__dispatch__("translations", this._translations, this._direction);
+  }
+
+  /**
+   * Refresh the current language translations, e.g. after new ones were
+   * registered.
+   */
+  refreshLanguage(): void {
+    if (!this._requestedLanguage) return;
+
+    const translations = getTranslations(this._requestedLanguage);
+    if (translations === this._translations) return;
+
+    this._translations = translations;
+    this._direction = (translations.direction as TextDirection) || "ltr";
 
     this.__dispatch__("translations", this._translations, this._direction);
   }
