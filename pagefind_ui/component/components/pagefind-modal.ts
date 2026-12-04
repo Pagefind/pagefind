@@ -130,8 +130,7 @@ export class PagefindModal extends PagefindElement {
 
       const anchor = link.hash && document.getElementById(link.hash.slice(1));
       if (anchor) {
-        // Closing hands focus back to the trigger, which would scroll away
-        // from the fragment the browser is navigating to
+        // Move focus to the fragment so keyboard navigation continues there
         requestAnimationFrame(() => {
           anchor.tabIndex = -1;
           anchor.focus();
