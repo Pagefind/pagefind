@@ -45,10 +45,10 @@ The Component UI uses CSS custom properties for theming. Override these variable
 
   /* Sizing */
   --pf-input-height: 36px;
-  --pf-input-font-size: 16px; /* Keep at 16px+ to prevent iOS auto-zoom on focus */
-  --pf-summary-font-size: 12px;
-  --pf-result-title-font-size: 14px;
-  --pf-result-excerpt-font-size: 13px;
+  --pf-input-font-size: max(16px, 1rem); /* Keep at 16px+ to prevent iOS auto-zoom on focus */
+  --pf-summary-font-size: 0.75rem;
+  --pf-result-title-font-size: 0.875rem;
+  --pf-result-excerpt-font-size: 0.8125rem;
 
   /* Results layout */
   --pf-results-display: flex;
