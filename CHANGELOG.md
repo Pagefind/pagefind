@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+* Component UI font sizes are now set in `rem`, so they follow the reader's text size setting and `<meta name="text-scale">` (#1405). At the default 16px root size nothing changes visually.
+
 ## v1.6.0 (November 1, 2026)
 
 

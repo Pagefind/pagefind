@@ -51,10 +51,10 @@
         sans-serif;
 
     --pf-input-height: 36px;
-    --pf-input-font-size: 16px;
-    --pf-summary-font-size: 12px;
-    --pf-result-title-font-size: 14px;
-    --pf-result-excerpt-font-size: 13px;
+    --pf-input-font-size: max(16px, 1rem);
+    --pf-summary-font-size: 0.75rem;
+    --pf-result-title-font-size: 0.875rem;
+    --pf-result-excerpt-font-size: 0.8125rem;
     --pf-modal-backdrop: rgba(0, 0, 0, 0.5);
     --pf-results-display: flex;
     --pf-results-flex-direction: column;
@@ -134,7 +134,7 @@ pagefind-summary {
             "Segoe UI",
             Roboto,
             sans-serif);
-    font-size: 16px;
+    font-size: 1rem;
     line-height: 1.5;
     color: CanvasText;
     contain: layout style;
@@ -253,7 +253,7 @@ pagefind-modal-trigger {
 :is(*, #\#):is(*, #\#):is(*, #\#) .pf-searchbox-footer-key {
     min-width: 16px;
     height: 16px;
-    font-size: 9px;
+    font-size: 0.5625rem;
     padding: 0 3px;
 }
 
@@ -332,7 +332,7 @@ pagefind-modal-trigger {
     padding: 0 8px;
     background: none;
     border: none;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--pf-text-muted);
     cursor: pointer;
     border-radius: 4px;
@@ -504,13 +504,13 @@ pagefind-modal-trigger {
 }
 
 :is(*, #\#):is(*, #\#):is(*, #\#) .pf-empty-icon {
-    font-size: 24px;
+    font-size: 1.5rem;
     margin-bottom: 8px;
     opacity: 0.4;
 }
 
 :is(*, #\#):is(*, #\#):is(*, #\#) .pf-empty-text {
-    font-size: 14px;
+    font-size: 0.875rem;
     margin: 0;
 }
 
@@ -520,7 +520,7 @@ pagefind-modal-trigger {
     border: 1px solid var(--pf-error-border);
     border-radius: var(--pf-border-radius);
     color: var(--pf-error-text);
-    font-size: 13px;
+    font-size: 0.8125rem;
 }
 
 :is(*, #\#):is(*, #\#):is(*, #\#) .pf-error strong {
@@ -531,7 +531,7 @@ pagefind-modal-trigger {
     display: block;
     margin-top: 4px;
     color: var(--pf-error-text-secondary);
-    font-size: 12px;
+    font-size: 0.75rem;
 }
 
 :is(*, #\#):is(*, #\#):is(*, #\#) .pf-heading-chips {
@@ -552,7 +552,7 @@ pagefind-modal-trigger {
     background: var(--pf-background);
     border: 1px solid var(--pf-border);
     border-radius: 6px;
-    font-size: 12px;
+    font-size: 0.75rem;
     transition:
         border-color 0.15s,
         box-shadow 0.15s;
@@ -600,7 +600,7 @@ pagefind-modal-trigger {
 
 :is(*, #\#):is(*, #\#):is(*, #\#) .pf-heading-excerpt {
     margin: 0;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--pf-text-secondary);
     line-height: 1.4;
     white-space: nowrap;
@@ -649,7 +649,7 @@ pagefind-modal-trigger {
 }
 
 :is(*, #\#):is(*, #\#):is(*, #\#) .pf-filter-group-title {
-    font-size: 11px;
+    font-size: 0.6875rem;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.3px;
@@ -718,7 +718,7 @@ pagefind-modal-trigger {
     justify-content: center;
     background: var(--pf-text);
     color: var(--pf-background);
-    font-size: 11px;
+    font-size: 0.6875rem;
     font-weight: 500;
     height: 18px;
     min-width: 18px;
@@ -754,7 +754,7 @@ pagefind-modal-trigger {
     gap: 8px;
     min-height: 30px;
     cursor: pointer;
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--pf-text-secondary);
 }
 
@@ -791,7 +791,7 @@ pagefind-modal-trigger {
 
 :is(*, #\#):is(*, #\#):is(*, #\#) .pf-filter-checkbox-count {
     margin-inline-start: auto;
-    font-size: 11px;
+    font-size: 0.6875rem;
     color: var(--pf-text-muted);
 }
 
@@ -810,7 +810,7 @@ pagefind-modal-trigger {
     background: var(--pf-background);
     border: 1px solid var(--pf-border);
     border-radius: var(--pf-border-radius);
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--pf-text-secondary);
     cursor: pointer;
     transition: border-color 0.15s;
@@ -896,7 +896,7 @@ pagefind-modal-trigger {
     gap: 8px;
     padding: 12px 10px;
     min-height: 44px;
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--pf-text-secondary);
     border-radius: 4px;
     cursor: pointer;
@@ -960,7 +960,7 @@ pagefind-modal-trigger {
 
 :is(*, #\#):is(*, #\#):is(*, #\#) .pf-dropdown-option-count {
     margin-inline-start: auto;
-    font-size: 11px;
+    font-size: 0.6875rem;
     color: var(--pf-text-muted);
     flex-shrink: 0;
 }
@@ -991,7 +991,7 @@ pagefind-modal-trigger {
 
 :is(*, #\#):is(*, #\#):is(*, #\#) .pf-dropdown-error {
     padding: 12px 10px;
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--pf-error-text);
 }
 
@@ -1004,7 +1004,7 @@ pagefind-modal-trigger {
     background: transparent;
     border: 1px solid transparent;
     border-radius: var(--pf-border-radius);
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--pf-text-secondary);
     cursor: pointer;
 }
@@ -1037,7 +1037,7 @@ pagefind-modal-trigger {
     background: var(--pf-background);
     border: 1px solid var(--pf-border);
     border-radius: var(--pf-border-radius);
-    font-size: 14px;
+    font-size: 0.875rem;
     color: var(--pf-text-muted);
     cursor: pointer;
     transition:
@@ -1076,7 +1076,7 @@ pagefind-modal-trigger {
 :is(*, #\#):is(*, #\#):is(*, #\#) .pf-trigger-key {
     min-width: 20px;
     height: 18px;
-    font-size: 11px;
+    font-size: 0.6875rem;
     border-radius: 4px;
 }
 
@@ -1264,7 +1264,7 @@ pagefind-modal-trigger {
     display: flex;
     align-items: center;
     gap: 16px;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--pf-text-muted);
     flex-shrink: 0;
 
@@ -1286,7 +1286,7 @@ pagefind-modal-trigger {
 :is(*, #\#):is(*, #\#):is(*, #\#) .pf-keyboard-key {
     min-width: 18px;
     height: 18px;
-    font-size: 10px;
+    font-size: 0.625rem;
 }
 
 :is(*, #\#):is(*, #\#):is(*, #\#) pagefind-keyboard-hints,
@@ -1295,7 +1295,7 @@ pagefind-modal-trigger {
     flex-wrap: wrap;
     align-items: center;
     gap: 16px;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--pf-text-muted);
     min-height: 20px;
 }
@@ -1408,7 +1408,7 @@ pagefind-modal-trigger {
 }
 
 :is(*, #\#):is(*, #\#):is(*, #\#) .pf-searchbox-result-title {
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 500;
     color: var(--pf-text);
     margin: 0;
@@ -1416,7 +1416,7 @@ pagefind-modal-trigger {
 }
 
 :is(*, #\#):is(*, #\#):is(*, #\#) .pf-searchbox-result-excerpt {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--pf-text-secondary);
     margin: 2px 0 0 0;
     line-height: 1.4;
@@ -1445,7 +1445,7 @@ pagefind-modal-trigger {
     align-items: center;
     justify-content: flex-end;
     gap: 12px;
-    font-size: 11px;
+    font-size: 0.6875rem;
     color: var(--pf-text-muted);
     flex-shrink: 0;
 }
@@ -1460,7 +1460,7 @@ pagefind-modal-trigger {
     padding: 20px 10px;
     text-align: center;
     color: var(--pf-text-muted);
-    font-size: 13px;
+    font-size: 0.8125rem;
 }
 
 :is(*, #\#):is(*, #\#):is(*, #\#) .pf-searchbox-loading {
@@ -1470,7 +1470,7 @@ pagefind-modal-trigger {
     justify-content: center;
     gap: 8px;
     color: var(--pf-text-muted);
-    font-size: 13px;
+    font-size: 0.8125rem;
 }
 
 /* Ensure focus indicators are visible in Windows High Contrast Mode */
