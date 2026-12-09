@@ -27,7 +27,7 @@
   },
   "dependencies": {
     "adequate-little-templates": "^1.0.2",
-    "bcp-47": "^2.1.2"
+    "bcp-47": "^3.0.0"
   },
   "devDependencies": {
     "esbuild": "^0.28.1",
