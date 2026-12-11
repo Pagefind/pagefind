@@ -62,6 +62,7 @@ export interface InstanceOptions {
   faceted?: boolean;
   sort?: SortOption;
   processTerm?: ProcessTerm;
+  wordSegmentation?: boolean;
   [key: string]: unknown;
 }
 

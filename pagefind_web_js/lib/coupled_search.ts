@@ -45,6 +45,7 @@ export class PagefindInstance {
   ranking?: PagefindRankingWeights;
   highlightParam: string | null;
   exactDiacritics: boolean;
+  wordSegmentation: boolean;
   metaCacheTag: string | null;
 
   loaded_chunks: Record<string, Promise<void>>;
@@ -104,6 +105,7 @@ export class PagefindInstance {
     this.ranking = opts.ranking;
     this.highlightParam = opts.highlightParam ?? null;
     this.exactDiacritics = opts.exactDiacritics ?? false;
+    this.wordSegmentation = opts.wordSegmentation ?? true;
     this.metaCacheTag = opts.metaCacheTag ?? null;
 
     this.loaded_chunks = {};
@@ -179,6 +181,7 @@ export class PagefindInstance {
       "highlightParam",
       "ranking",
       "exactDiacritics",
+      "wordSegmentation",
       "metaCacheTag",
     ];
     for (const [k, v] of Object.entries(options)) {
@@ -200,6 +203,8 @@ export class PagefindInstance {
           this.highlightParam = v;
         if (k === "exactDiacritics" && typeof v === "boolean")
           this.exactDiacritics = v;
+        if (k === "wordSegmentation" && typeof v === "boolean")
+          this.wordSegmentation = v;
         if (k === "metaCacheTag" && typeof v === "string")
           this.metaCacheTag = v;
       } else if (!["basePath"].includes(k)) {
@@ -638,7 +643,7 @@ export class PagefindInstance {
         granularity: "grapheme",
       });
 
-      if (needsWordSegmentation(trueLanguage)) {
+      if (this.wordSegmentation && needsWordSegmentation(trueLanguage)) {
         // CJK languages: segment by word first, then by grapheme
         const wordSegmenter = new Intl.Segmenter(trueLanguage, {
           granularity: "word",
@@ -665,7 +670,7 @@ export class PagefindInstance {
           .replace(/\s{2,}/g, " ")
           .trim();
       } else {
-        // Non-CJK languages: use grapheme segmentation only (preserves compound words)
+        // Preserve existing word boundaries when word segmentation is disabled.
         for (const { segment: grapheme } of graphemeSegmenter.segment(term)) {
           if (this.includeCharacters?.includes(grapheme)) {
             term_chunks.push(grapheme);
