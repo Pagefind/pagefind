@@ -7,6 +7,12 @@ weight: 81
 
 Pagefind outputs a static bundle directory to your built site, and no hosting configuration is required.
 
+## Check that the search bundle is served
+
+A catch-all rewrite can return your site's HTML with status `200` when an index file is missing. In the browser's Network panel, open the request for `pagefind-entry.json` and check that its response contains JSON.
+
+If you see HTML, deploy the complete generated Pagefind directory at the configured bundle path and exclude that directory from the catch-all rewrite. Search for a word you know is indexed on the deployed site in a fresh browser profile or [a separate virtual browser](https://cloudbrowser.tv/virtual-browser) to verify the fix.
+
 ## Compression
 
 Pagefind handles compression of the files in the bundle directly, so no server gzip support is required.
