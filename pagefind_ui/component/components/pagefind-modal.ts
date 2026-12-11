@@ -36,18 +36,11 @@ export class PagefindModal extends PagefindElement {
     this.innerHTML = "";
 
     const dialogId = this.id || this.instance!.generateId("pagefind-modal");
-    const searchLabel = this.instance?.translate("keyboard_search") || "search";
-
-    if (this.instance?.direction === "rtl") {
-      this.setAttribute("dir", "rtl");
-    } else {
-      this.removeAttribute("dir");
-    }
 
     this.dialogEl = document.createElement("dialog");
     this.dialogEl.className = "pf-modal";
     this.dialogEl.id = dialogId;
-    this.dialogEl.setAttribute("aria-label", searchLabel);
+    this.updateTranslations();
 
     if (hasChildren && children) {
       // User provided structure - move children into dialog as-is
@@ -80,6 +73,19 @@ export class PagefindModal extends PagefindElement {
 
     this.appendChild(this.dialogEl);
     this.setupEventHandlers();
+  }
+
+  private updateTranslations(): void {
+    if (this.instance?.direction === "rtl") {
+      this.setAttribute("dir", "rtl");
+    } else {
+      this.removeAttribute("dir");
+    }
+
+    this.dialogEl?.setAttribute(
+      "aria-label",
+      this.instance?.translate("keyboard_search") || "search",
+    );
   }
 
   private setupEventHandlers(): void {
@@ -140,9 +146,10 @@ export class PagefindModal extends PagefindElement {
     this._isOpen = true;
     this.dialogEl.showModal();
 
+    const escLabel = this.instance?.translate("keyboard_key_esc") || "esc";
     const closeText = this.instance?.translate("keyboard_close") || "close";
     this.instance?.registerShortcut(
-      { label: "esc", description: closeText },
+      { label: escLabel, description: closeText },
       this,
     );
 
@@ -193,17 +200,7 @@ export class PagefindModal extends PagefindElement {
   register(instance: Instance): void {
     instance.registerUtility(this, "modal");
 
-    instance.on(
-      "translations",
-      () => {
-        const wasOpen = this._isOpen;
-        this.render();
-        if (wasOpen) {
-          this.open();
-        }
-      },
-      this,
-    );
+    instance.on("translations", () => this.updateTranslations(), this);
   }
 
   reconcileAria(): void {
