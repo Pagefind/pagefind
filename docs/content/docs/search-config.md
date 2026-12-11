@@ -104,6 +104,19 @@ await pagefind.options({
 {{< /tab >}}
 {{< /tabs >}}
 
+### Browser word segmentation
+
+Pagefind uses the browser's word segmenter for Chinese, Japanese, and Thai queries by default. Set `wordSegmentation: false` if you segment queries yourself to match the index. Pass the words separated by spaces and keep any surrounding quotes for an exact phrase search. Pagefind still normalizes punctuation and diacritics as usual.
+
+With the Search API, pass the option to `pagefind.options()`:
+
+```js
+await pagefind.options({ wordSegmentation: false });
+await pagefind.search('"免费 电影"');
+```
+
+With Component UI, pass the option to `configureInstance()` alongside `processTerm`. Your `processTerm` function should use a segmenter whose word boundaries match the indexed text.
+
 ### Excerpt length
 
 Set the maximum length for generated excerpts. Defaults to `30`.

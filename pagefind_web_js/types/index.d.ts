@@ -45,6 +45,8 @@ declare global {
      * with ranking.diacriticSimilarity applied to favor close matches.
      */
     exactDiacritics?: boolean;
+    /** Disable browser word segmentation for queries already segmented by the caller. Defaults to true. */
+    wordSegmentation?: boolean;
     /**
      * Force Pagefind to run on the main thread instead of using a web worker.
      *
