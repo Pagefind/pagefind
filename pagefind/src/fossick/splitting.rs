@@ -4,6 +4,7 @@ use hashbrown::HashSet;
 use lazy_static::lazy_static;
 use pagefind_stem::Stemmer;
 use regex::Regex;
+use std::borrow::Cow;
 use unicode_normalization::UnicodeNormalization;
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -353,6 +354,44 @@ fn has_decomposition(word: &str) -> bool {
     })
 }
 
+/// True for the characters of the Halfwidth and Fullwidth Forms block that
+/// NFKC normalizes to a single character of ordinary width. That leaves out:
+/// - Halfwidth Hangul, which NFKC turns into conjoining jamo and composes
+///   into syllables, rather than into the ordinary compatibility jamo
+/// - ￣ (FULLWIDTH MACRON), which NFKC turns into a space and a combining mark
+///
+/// Keep in sync with `WIDTH_VARIANTS` in pagefind_web_js (`coupled_search.ts`).
+fn is_width_variant(c: char) -> bool {
+    matches!(c, '\u{FF00}'..='\u{FF9F}' | '\u{FFE0}'..='\u{FFE2}' | '\u{FFE4}'..='\u{FFEF}')
+}
+
+/// Normalize the fullwidth and halfwidth forms in a word to their ordinary
+/// forms before indexing, so that Ｐａｇｅｆｉｎｄ is found by Pagefind and
+/// ﾊﾞｯｸｱｯﾌﾟ by バックアップ, whatever the language of the page.
+/// The search query is normalized in the same way in pagefind_web_js.
+///
+/// Each run of these forms is normalized with NFKC, which composes a halfwidth
+/// katakana with the halfwidth voiced/semi-voiced sound mark that follows it.
+/// Only the indexed word is normalized: the page content (and so the excerpt)
+/// keeps its original characters.
+pub fn normalize_width_variants(word: &str) -> Cow<'_, str> {
+    if !word.chars().any(is_width_variant) {
+        return Cow::Borrowed(word);
+    }
+
+    let mut normalized = String::with_capacity(word.len());
+    let mut rest = word;
+    while let Some(start) = rest.find(is_width_variant) {
+        normalized.push_str(&rest[..start]);
+        let run = &rest[start..];
+        let end = run.find(|c| !is_width_variant(c)).unwrap_or(run.len());
+        normalized.extend(run[..end].nfkc());
+        rest = &run[end..];
+    }
+    normalized.push_str(rest);
+    Cow::Owned(normalized)
+}
+
 fn get_discrete_words<S: AsRef<str>>(s: S) -> (String, Option<Vec<String>>) {
     let mut extras = None;
 
@@ -648,5 +687,46 @@ mod tests {
                 Some(vec!["👋".into(), "👨‍👩‍👧‍👦".into(), "🌾".into()])
             )
         );
+    }
+
+    #[test]
+    fn width_variants() {
+        let normalize = |word: &str| normalize_width_variants(word).into_owned();
+
+        // Fullwidth Latin and digits
+        assert_eq!(normalize("Ｐａｇｅｆｉｎｄ"), "Pagefind");
+        assert_eq!(normalize("１．６"), "1.6");
+        assert_eq!(normalize("Ｃａｆé"), "Café");
+        // Halfwidth katakana, with their voiced/semi-voiced sound marks composed
+        assert_eq!(normalize("ﾊﾞｯｸｱｯﾌﾟ"), "バックアップ");
+        assert_eq!(normalize("ｻｰﾊﾞｰ"), "サーバー");
+        // Only the runs of fullwidth and halfwidth forms are normalized
+        assert_eq!(normalize("検索Ｐａｇｅ①"), "検索Page①");
+    }
+
+    #[test]
+    fn width_variants_leave_other_words_alone() {
+        for word in [
+            "pagefind",
+            "バックアップ",
+            "ハンド",
+            "バンド",
+            "検索",
+            "café",
+            // Other compatibility characters are kept, as NFKC would otherwise
+            // expand them, or conflate น้ำ ("water") with นา ("rice field")
+            "㌔",
+            "①",
+            "ﬁle",
+            "น้ำ",
+            "￣",
+            // Halfwidth Hangul would otherwise be composed into 가
+            "ﾡￂ",
+        ] {
+            assert!(
+                matches!(normalize_width_variants(word), Cow::Borrowed(_)),
+                "{word} should not be normalized"
+            );
+        }
     }
 }

@@ -17,6 +17,7 @@ use unicode_segmentation::UnicodeSegmentation;
 
 use crate::fossick::splitting::{
     get_dotted_tails, get_indexable_bigrams, get_indexable_cross_bigram, get_indexable_words,
+    normalize_width_variants,
 };
 use crate::fragments::{PageAnchorData, PageFragment, PageFragmentData};
 use crate::SearchOptions;
@@ -507,6 +508,11 @@ impl Fossicker {
 
             let word_weight = *weight_stack.last().unwrap_or(&1);
 
+            // The content keeps the original characters, only the indexed words are normalized
+            let base_word = normalize_width_variants(&base_word);
+            let previous_cluster = previous_cluster.map(normalize_width_variants);
+            let previous_cluster = previous_cluster.as_deref();
+
             let mut indexable_words =
                 get_indexable_words(&base_word, stemmer.as_ref(), &options.include_characters);
             let dotted_tails = get_dotted_tails(
@@ -646,8 +652,9 @@ impl Fossicker {
         for (field_id, field_name) in field_order.iter().enumerate() {
             if let Some(field_value) = meta.get(field_name) {
                 for (word_idx, word) in field_value.split_whitespace().enumerate() {
+                    let word = normalize_width_variants(word);
                     let indexable_words =
-                        get_indexable_words(word, stemmer.as_ref(), &options.include_characters);
+                        get_indexable_words(&word, stemmer.as_ref(), &options.include_characters);
 
                     for indexable in indexable_words {
                         let entry = MetaFossickedWord {
@@ -1199,6 +1206,58 @@ mod tests {
         let mut words = words.keys().collect::<Vec<_>>();
         words.sort();
         assert_eq!(words, vec!["hello", "👋"]);
+    }
+
+    #[tokio::test]
+    async fn parse_width_variants() {
+        let mut f = test_fossick(
+            [
+                "<html lang='ja'><body>",
+                "<p>ﾊﾞｯｸｱｯﾌﾟ Ｐａｇｅｆｉｎｄ</p>",
+                "</body></html>",
+            ]
+            .concat(),
+        );
+
+        let (content, words, _, _) = f.parse_digest(&test_opts());
+
+        // The indexed words are normalized…
+        assert!(words.contains_key("pagefind"));
+        assert!(words.contains_key("バックアップ"));
+        assert!(words.contains_key("アップ"));
+        assert!(!words.contains_key("ｐａｇｅｆｉｎｄ"));
+        assert!(!words.contains_key("ﾊﾞｯｸｱｯﾌﾟ"));
+        // …while the content keeps the original characters for the excerpt
+        assert!(content.contains("Ｐａｇｅｆｉｎｄ"));
+        assert!(content.contains("ﾊﾞｯｸｱｯﾌﾟ"));
+    }
+
+    #[tokio::test]
+    async fn parse_width_variants_in_any_language() {
+        let mut f = test_fossick(
+            [
+                "<html lang='en'><body>",
+                "<p>Ｐａｇｅｆｉｎｄ</p>",
+                "</body></html>",
+            ]
+            .concat(),
+        );
+
+        let (content, words, _, _) = f.parse_digest(&test_opts());
+
+        assert!(words.contains_key("pagefind"));
+        assert!(!words.contains_key("ｐａｇｅｆｉｎｄ"));
+        assert!(content.contains("Ｐａｇｅｆｉｎｄ"));
+    }
+
+    #[test]
+    fn parse_width_variants_in_meta() {
+        let meta = BTreeMap::from([("title".to_string(), "ﾊﾞｯｸｱｯﾌﾟ Ｐａｇｅｆｉｎｄ".to_string())]);
+        let words = Fossicker::parse_meta_words(&meta, &["title".to_string()], "ja", &test_opts());
+
+        assert!(words.contains_key("バックアップ"));
+        assert!(words.contains_key("pagefind"));
+        assert!(!words.contains_key("ﾊﾞｯｸｱｯﾌﾟ"));
     }
 
     #[cfg(feature = "extended")]

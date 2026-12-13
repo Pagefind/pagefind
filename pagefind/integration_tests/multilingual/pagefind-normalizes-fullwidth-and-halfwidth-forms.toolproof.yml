@@ -1,0 +1,112 @@
+name: >-
+  Pagefind normalizes fullwidth and halfwidth forms in any language
+steps:
+  - ref: ./background.toolproof.yml
+  - step: I have a "public/ja/index.html" file with the content {html}
+    html: |-
+      <!DOCTYPE html>
+      <html lang="ja">
+      <body>
+          <p>Ｐａｇｅｆｉｎｄで毎日ﾊﾞｯｸｱｯﾌﾟします</p>
+      </body>
+      </html>
+  - step: I have a "public/ja/other.html" file with the content {html}
+    html: |-
+      <!DOCTYPE html>
+      <html lang="ja">
+      <body>
+          <p>Pagefindで毎日バックアップします</p>
+      </body>
+      </html>
+  - step: I have a "public/ja/digits.html" file with the content {html}
+    html: |-
+      <!DOCTYPE html>
+      <html lang="ja">
+      <body>
+          <p>重さは５キロです</p>
+      </body>
+      </html>
+  - step: I have a "public/en/fullwidth.html" file with the content {html}
+    html: |-
+      <!DOCTYPE html>
+      <html lang="en">
+      <body>
+          <p>Search with Ｐａｇｅｆｉｎｄ</p>
+      </body>
+      </html>
+  - step: I have a "public/en/halfwidth.html" file with the content {html}
+    html: |-
+      <!DOCTYPE html>
+      <html lang="en">
+      <body>
+          <p>Search with Pagefind</p>
+      </body>
+      </html>
+  - macro: I run Pagefind
+  - step: stdout should contain "Running Pagefind"
+  - step: The file "public/pagefind/pagefind.js" should not be empty
+  - step: I serve the directory "public"
+  - step: In my browser, I load "/ja/"
+  - step: In my browser, the result of {js} should be exactly {expected}
+    js: |-
+      let pagefind = await import("/pagefind/pagefind.js");
+
+      const urls = async (term) => {
+        let search = await pagefind.search(term);
+        let pages = await Promise.all(search.results.map(r => r.data()));
+        return pages.map(p => p.url).sort();
+      };
+
+      return {
+        "pagefind": await urls("pagefind"),
+        "Ｐａｇｅｆｉｎｄ": await urls("Ｐａｇｅｆｉｎｄ"),
+        "バックアップ": await urls("バックアップ"),
+        "ｱｯﾌﾟ": await urls("ｱｯﾌﾟ"),
+        "５": await urls("５"),
+      };
+    expected:
+      pagefind:
+        - /ja/
+        - /ja/other.html
+      Ｐａｇｅｆｉｎｄ:
+        - /ja/
+        - /ja/other.html
+      バックアップ:
+        - /ja/
+        - /ja/other.html
+      ｱｯﾌﾟ:
+        - /ja/
+        - /ja/other.html
+      ５:
+        - /ja/digits.html
+  - step: In my browser, the result of {js} should be exactly {expected}
+    js: |-
+      let pagefind = await import("/pagefind/pagefind.js");
+      let search = await pagefind.search("バックアップ");
+      let pages = await Promise.all(search.results.map(r => r.data()));
+
+      // The excerpt shows the page's own characters
+      return pages.find(p => p.url === "/ja/").excerpt;
+    expected: Ｐａｇｅｆｉｎｄで毎日<mark>ﾊﾞｯｸｱｯﾌﾟ</mark>します.
+  - step: In my browser, I load "/en/"
+  - step: In my browser, the result of {js} should be exactly {expected}
+    js: |-
+      let pagefind = await import("/pagefind/pagefind.js");
+
+      const urls = async (term) => {
+        let search = await pagefind.search(term);
+        let pages = await Promise.all(search.results.map(r => r.data()));
+        return pages.map(p => p.url).sort();
+      };
+
+      return {
+        "pagefind": await urls("pagefind"),
+        "Ｐａｇｅｆｉｎｄ": await urls("Ｐａｇｅｆｉｎｄ"),
+      };
+    expected:
+      pagefind:
+        - /en/fullwidth.html
+        - /en/halfwidth.html
+      Ｐａｇｅｆｉｎｄ:
+        - /en/fullwidth.html
+        - /en/halfwidth.html
