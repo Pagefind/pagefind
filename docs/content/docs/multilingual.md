@@ -79,6 +79,14 @@ If word stemming is unsupported, search results won't match across root words. I
 
 > Feel free to [open an issue](https://github.com/pagefind/pagefind/issues/new) if there's a language you would like better support for, or [contribute a translation](https://github.com/pagefind/pagefind/tree/main/pagefind_ui/translations) for Pagefind UI in your language.
 
+## Fullwidth and halfwidth characters
+
+CJK text often mixes the fullwidth and halfwidth forms of the same character, such as fullwidth Latin letters and digits, or halfwidth katakana. Pagefind treats these forms as the character itself: searching for `Pagefind` will match pages containing `Ｐａｇｅｆｉｎｄ`, and searching for `バックアップ` will match pages containing `ﾊﾞｯｸｱｯﾌﾟ`, and vice versa.
+
+This applies to pages in any language, so a fullwidth search query typed with a CJK input method will also work on a site in English.
+
+This only applies to matching. The text of a page is left as written, so excerpts show the original characters.
+
 ## Specialized languages
 
 > This section currently applies to Chinese, Japanese, and Thai languages. Specialized languages are only supported in Pagefind's extended release, which is the default when running `npx pagefind`.

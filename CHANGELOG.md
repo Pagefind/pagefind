@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+* Improved search for CJK text by normalizing fullwidth and halfwidth forms when indexing and searching. A search for `Pagefind` finds a page containing `Ｐａｇｅｆｉｎｄ` and vice versa, as does `バックアップ` for `ﾊﾞｯｸｱｯﾌﾟ`. This applies whatever the language of the page, so a fullwidth query also works on an English site. The page content shown in excerpts is unchanged.
+
 ## v1.6.0 (November 1, 2026)
 
 

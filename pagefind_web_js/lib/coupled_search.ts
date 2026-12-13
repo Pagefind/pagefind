@@ -19,6 +19,16 @@ const normalizeDiacritics = (str: string): string => {
   return /[\u3099\u309A]/.test(stripped) ? stripped.normalize("NFC") : stripped;
 };
 
+// Runs of the Halfwidth and Fullwidth Forms block that NFKC normalizes to
+// characters of ordinary width, so other than Halfwidth Hangul and ￣ (FULLWIDTH MACRON).
+// Keep in sync with `is_width_variant` in pagefind/src/fossick/splitting.rs
+const WIDTH_VARIANTS = /[\uFF00-\uFF9F\uFFE0-\uFFE2\uFFE4-\uFFEF]+/g;
+
+// e.g. "Ｐａｇｅｆｉｎｄ" -> "Pagefind", "ﾊﾞｯｸｱｯﾌﾟ" -> "バックアップ",
+// as they are normalized when indexing
+const normalizeWidthVariants = (str: string): string =>
+  str.replace(WIDTH_VARIANTS, (run) => run.normalize("NFKC"));
+
 // Environment detection
 const isBrowser = () =>
   typeof window !== "undefined" && typeof document !== "undefined";
@@ -632,6 +642,8 @@ export class PagefindInstance {
       // Loaded language is not valid
     }
     const term_chunks: string[] = [];
+
+    term = normalizeWidthVariants(term);
 
     if (trueLanguage && typeof Intl.Segmenter !== "undefined") {
       const graphemeSegmenter = new Intl.Segmenter(trueLanguage, {
