@@ -169,10 +169,12 @@
 
   const loadFilters = async () => {
     if (pagefind) {
-      initial_filters = await pagefind.filters();
-      if (!available_filters || !Object.keys(available_filters).length) {
-        available_filters = initial_filters;
-      }
+      try {
+        initial_filters = await pagefind.filters();
+        if (!available_filters || !Object.keys(available_filters).length) {
+          available_filters = initial_filters;
+        }
+      } catch {}
     }
   };
 
@@ -203,7 +205,7 @@
       if (timer) clearTimeout(timer);
       timer = setTimeout(executeSearchFunc, debounce_timeout_ms);
       await waitForApiInit();
-      pagefind.preload(term, { filters });
+      pagefind.preload(term, { filters }).catch(() => {});
     } else {
       executeSearchFunc();
     }
@@ -232,14 +234,20 @@
     if (sort && typeof sort === "object") {
       search_options.sort = sort;
     }
-    const results = await pagefind.search(term, search_options);
-    if (search_id === local_search_id) {
-      if (results.filters && Object.keys(results.filters)?.length) {
-        available_filters = results.filters;
+    try {
+      const results = await pagefind.search(term, search_options);
+      if (search_id === local_search_id) {
+        if (results.filters && Object.keys(results.filters)?.length) {
+          available_filters = results.filters;
+        }
+        searchResult = results;
+        loading = false;
+        show = page_size;
       }
-      searchResult = results;
-      loading = false;
-      show = page_size;
+    } catch {
+      if (search_id === local_search_id) {
+        loading = false;
+      }
     }
   };
 
