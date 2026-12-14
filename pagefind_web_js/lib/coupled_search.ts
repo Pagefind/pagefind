@@ -405,7 +405,7 @@ export class PagefindInstance {
         `${this.basePath}index/${hash}.pf_index`,
         "load_index_chunk",
       ),
-    ).catch(() => {});
+    );
   }
 
   async loadFilterChunk(hash: string) {
@@ -414,7 +414,7 @@ export class PagefindInstance {
         `${this.basePath}filter/${hash}.pf_filter`,
         "load_filter_chunk",
       ),
-    ).catch(() => {});
+    );
   }
 
   private async _loadFragmentGroup(
@@ -596,10 +596,14 @@ export class PagefindInstance {
   }
 
   async preload(term: string, options: PagefindSearchOptions = {}) {
-    await this.search(term, {
-      ...options,
-      preload: true,
-    });
+    try {
+      await this.search(term, {
+        ...options,
+        preload: true,
+      });
+    } catch {
+      // Preload warms chunks best-effort; cachedLoad still evicts failed entries.
+    }
   }
 
   async search(
