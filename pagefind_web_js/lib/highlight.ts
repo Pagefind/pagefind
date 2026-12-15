@@ -3,6 +3,9 @@
 
 import Mark from "mark.js";
 
+// Supplied by the indexer in the generated highlighter bundle.
+declare const pagefind_substring_aliases: Record<string, string>;
+
 // the separateWordSearch of mark options treats each space separated word as a separate search
 // I am not letting the user set it, because it should be handled on our side
 // if pagefind ever supports exact matches including spaces ('hello world'), then each sequence to be highlighted should be passed as an entry in the pagefind-highlight query param
@@ -88,7 +91,13 @@ export default class PagefindHighlight {
   }
 
   markText(instance: Mark, text: string[]) {
-    instance.mark(text, this.markOptions);
+    const aliases = typeof pagefind_substring_aliases === "undefined"
+      ? {}
+      : pagefind_substring_aliases;
+    instance.mark(text, {
+      ...this.markOptions,
+      synonyms: { ...aliases, ...this.markOptions.synonyms },
+    });
   }
 
   highlight() {

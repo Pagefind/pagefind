@@ -100,11 +100,9 @@ impl PagefindIndex {
 
         let file = Fossicker::new_synthetic(source_path.map(PathBuf::from), url, content);
         let state = Arc::clone(&self.search_index);
-        let data = tokio::task::spawn_blocking(move || {
-            state.blocking_lock().fossick_one(file)
-        })
-        .await
-        .map_err(|e| anyhow::anyhow!("Task join error: {e}"))??;
+        let data = tokio::task::spawn_blocking(move || state.blocking_lock().fossick_one(file))
+            .await
+            .map_err(|e| anyhow::anyhow!("Task join error: {e}"))??;
 
         Ok(IndexedFileResponse {
             page_word_count: data.fragment.data.word_count as u32,
@@ -157,11 +155,9 @@ impl PagefindIndex {
         };
         let file = Fossicker::new_with_data(url, data);
         let state = Arc::clone(&self.search_index);
-        let data = tokio::task::spawn_blocking(move || {
-            state.blocking_lock().fossick_one(file)
-        })
-        .await
-        .map_err(|e| anyhow::anyhow!("Task join error: {e}"))??;
+        let data = tokio::task::spawn_blocking(move || state.blocking_lock().fossick_one(file))
+            .await
+            .map_err(|e| anyhow::anyhow!("Task join error: {e}"))??;
 
         Ok(IndexedFileResponse {
             page_word_count: data.fragment.data.word_count as u32,
@@ -185,7 +181,9 @@ impl PagefindIndex {
 
         let state = Arc::clone(&self.search_index);
         let page_count = tokio::task::spawn_blocking(move || {
-            state.blocking_lock().fossick_many(PathBuf::from(path), glob)
+            state
+                .blocking_lock()
+                .fossick_many(PathBuf::from(path), glob)
         })
         .await
         .map_err(|e| anyhow::anyhow!("Task join error: {e}"))??;
@@ -228,6 +226,59 @@ impl PagefindIndex {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn alias_metadata_is_sorted_and_defaults_to_an_empty_object() {
+        for aliases in [
+            std::collections::BTreeMap::new(),
+            std::collections::BTreeMap::from([
+                ("ł".to_string(), "l".to_string()),
+                ("æ".to_string(), "ae".to_string()),
+            ]),
+        ] {
+            let config = PagefindServiceConfig::builder()
+                .substring_aliases(aliases.clone())
+                .build();
+            let mut index = PagefindIndex::new(Some(config)).unwrap();
+            index
+                .add_html_file(
+                    Some("index.html".into()),
+                    None,
+                    "<html><body>Łódź æ</body></html>".into(),
+                )
+                .await
+                .unwrap();
+            let files = index.get_files().await.unwrap();
+            let entry = files
+                .iter()
+                .find(|file| file.filename == PathBuf::from("pagefind-entry.json"))
+                .unwrap();
+            let metadata: serde_json::Value = serde_json::from_slice(&entry.contents).unwrap();
+            assert_eq!(
+                metadata["substring_aliases"],
+                serde_json::to_value(&aliases).unwrap()
+            );
+            let highlighter = files
+                .iter()
+                .find(|file| file.filename == PathBuf::from("pagefind-highlight.js"))
+                .unwrap();
+            let highlighter = String::from_utf8_lossy(&highlighter.contents);
+            let embedded_aliases = highlighter
+                .strip_prefix("const pagefind_substring_aliases = ")
+                .unwrap()
+                .split_once(";\n")
+                .unwrap()
+                .0;
+            assert_eq!(
+                serde_json::from_str::<serde_json::Value>(embedded_aliases).unwrap(),
+                metadata["substring_aliases"]
+            );
+            let json = String::from_utf8_lossy(&entry.contents);
+            if !aliases.is_empty() {
+                assert!(json.contains(r#""substring_aliases":{"æ":"ae","ł":"l"}"#));
+            }
+        }
+    }
 
     #[tokio::test]
     async fn test_add_file() {

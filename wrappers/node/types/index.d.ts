@@ -57,6 +57,12 @@ export interface PagefindServiceConfig {
      */
     includeCharacters?: string,
     /**
+     * Opt-in search equivalences from single lowercase characters to canonical
+     * strings, applied after diacritic normalization. Defaults to an empty map.
+     * @example { "ł": "l", "æ": "ae" }
+     */
+    substringAliases?: Record<string, string>,
+    /**
      * The maximum number of fragment files to output per language.
      * If a language contains more pages than this, its fragments will be
      * bundled into shared files.

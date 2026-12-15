@@ -4,6 +4,7 @@ export type PagefindEntryJson = {
   version: string;
   languages: Record<string, PagefindEntryLanguage>;
   include_characters: string[];
+  substring_aliases?: Record<string, string>;
 };
 
 export type PagefindEntryLanguage = {

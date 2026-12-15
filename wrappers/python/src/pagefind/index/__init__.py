@@ -59,6 +59,12 @@ class IndexConfig(TypedDict, total=False):
 
     Useful for sites documenting technical topics such as programming languages.
     """
+    substring_aliases: Optional[Dict[str, str]]
+    """Opt-in search equivalences from single lowercase characters to canonical strings.
+
+    Applied after diacritic normalization. Defaults to an empty map.
+    For example: ``{"ł": "l", "æ": "ae"}``.
+    """
     max_fragments: Optional[int]
     """The maximum number of fragment files to output per language.
 

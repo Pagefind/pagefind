@@ -7,9 +7,9 @@ use crate::{SearchOptions, PAGEFIND_VERSION};
 use flate2::write::GzEncoder; // TODO: Replace flate2 with async-compression since we
 use flate2::Compression; //   // require that crate for the input compression anyway.
 use futures::future::join_all;
-use std::collections::BTreeMap;
 use include_dir::{include_dir, Dir};
 use minifier::js::minify;
+use std::collections::BTreeMap;
 use tokio::fs::{create_dir_all, File};
 use tokio::io::AsyncWriteExt;
 use tokio::time::sleep;
@@ -148,8 +148,15 @@ async fn write_common(
             )
         })),
         include_characters: options.include_characters.clone(),
+        substring_aliases: options.substring_aliases.clone(),
     };
     let encoded_entry_meta = serde_json::to_string(&entry_meta).unwrap();
+    // Embed aliases so result-page highlighting needs neither a metadata
+    // request nor a second pass over the document.
+    let highlight_aliases = format!(
+        "const pagefind_substring_aliases = {};\n",
+        serde_json::to_string(&options.substring_aliases).unwrap()
+    );
 
     let write_behavior = if synthetic {
         WriteBehavior::Synthetic
@@ -166,7 +173,7 @@ async fn write_common(
         ),
         write(
             outdir.join("pagefind-highlight.js"),
-            vec![HIGHLIGHT_JS],
+            vec![highlight_aliases.as_bytes(), HIGHLIGHT_JS],
             Compress::None,
             write_behavior,
         ),

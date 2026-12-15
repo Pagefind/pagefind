@@ -1,0 +1,37 @@
+name: Substring aliases highlight without removing unrelated marks
+steps:
+  - step: I have the environment variable "PAGEFIND_SITE" set to "public"
+  - step: >-
+      I have the environment variable "PAGEFIND_SUBSTRING_ALIASES" set to '{"ł":"l","æ":"ae"}'
+  - step: I have a "public/index.html" file with the content {html}
+    html: |-
+      <!DOCTYPE html><html lang="en"><head></head><body>
+      <p id="source">ł</p><p id="synonym">custom</p><p id="expansion">æ</p>
+      <p><mark data-markjs="true" class="other">unrelated</mark></p>
+      </body></html>
+  - macro: I run Pagefind
+  - step: I serve the directory "public"
+  - step: In my browser, I load "/?pagefind-highlight=l&pagefind-highlight=ae&pagefind-highlight=x"
+  - step: In my browser, I evaluate {js}
+    js: |-
+      await import('/pagefind/pagefind-highlight.js');
+      const originalFetch = window.fetch;
+      let requests = 0;
+      let passes = 0;
+      window.fetch = (...args) => { requests++; return originalFetch(...args); };
+      await new Promise(resolve => {
+        new PagefindHighlight({
+          markOptions: {
+            className: '', synonyms: {x: 'custom'},
+            done: () => { passes++; resolve(); }
+          }
+        });
+      });
+      window.fetch = originalFetch;
+      toolproof.assert_eq(requests, 0);
+      toolproof.assert_eq(passes, 1);
+      toolproof.assert_eq(document.querySelector('#source mark').textContent, 'ł');
+      toolproof.assert_eq(document.querySelector('#expansion mark').textContent, 'æ');
+      toolproof.assert_eq(document.querySelector('#synonym mark').textContent, 'custom');
+      toolproof.assert_eq(document.querySelector('mark.other').textContent, 'unrelated');
+  - step: In my browser, the console should be empty
