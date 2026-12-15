@@ -1,0 +1,21 @@
+name: Substring aliases reuse configurable source spelling preference
+steps:
+  - step: I have the environment variable "PAGEFIND_SITE" set to "public"
+  - step: >-
+      I have the environment variable "PAGEFIND_SUBSTRING_ALIASES" set to '{"ł":"l"}'
+  - step: I have a "public/source/index.html" file with the content {html}
+    html: '<!DOCTYPE html><html lang="en"><head></head><body><p>Visit our łódź in Paris</p></body></html>'
+  - step: I have a "public/canonical/index.html" file with the content {html}
+    html: '<!DOCTYPE html><html lang="en"><head></head><body><p>Visit our lodz in London, the best lodz around</p></body></html>'
+  - macro: I run Pagefind
+  - step: I serve the directory "public"
+  - step: In my browser, I load "/source/"
+  - step: In my browser, I evaluate {js}
+    js: |-
+      const pagefind = await import('/pagefind/pagefind.js');
+      const preferred = await pagefind.search('łódź');
+      toolproof.assert_eq((await preferred.results[0].data()).url, '/source/');
+      await pagefind.options({ ranking: { diacriticSimilarity: 0 } });
+      const unbiased = await pagefind.search('łódź');
+      toolproof.assert_eq((await unbiased.results[0].data()).url, '/canonical/');
+  - step: In my browser, the console should be empty

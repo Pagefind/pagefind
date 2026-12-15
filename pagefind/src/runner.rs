@@ -105,7 +105,7 @@ pub async fn run_indexer() -> Result<()> {
 
                 if has_default_ui {
                     logger.status(&crate::logging::boxed(
-"Pagefind found references to the Default UI (pagefind-ui.js)\n\
+                        "Pagefind found references to the Default UI (pagefind-ui.js)\n\
 on your site. The Default UI is supported and will continue\n\
 to work.\n\
 \n\

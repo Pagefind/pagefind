@@ -62,6 +62,7 @@ export class PagefindInstance {
   languages: Record<string, internal.PagefindEntryLanguage> | null;
   loadedLanguage?: string;
   includeCharacters?: string[];
+  substringAliases: Record<string, string> = {};
 
   version: string;
   loadedVersion?: string;
@@ -293,6 +294,7 @@ export class PagefindInstance {
       this.languages = entry_json.languages;
       this.loadedVersion = entry_json.version;
       this.includeCharacters = entry_json.include_characters ?? [];
+      this.substringAliases = entry_json.substring_aliases ?? {};
       if (entry_json.version !== this.version) {
         if (this.primary) {
           console.warn(
@@ -699,7 +701,13 @@ export class PagefindInstance {
       .map((original) => [original, normalizeDiacritics(original)])
       .filter(([, normalized]) => normalized.length);
     const originalTerm = termPairs.map(([original]) => original).join(" ");
-    term = termPairs.map(([, normalized]) => normalized).join(" ");
+    term = termPairs
+      .map(([, normalized]) =>
+        [...normalized]
+          .map((character) => this.substringAliases[character] ?? character)
+          .join(""),
+      )
+      .join(" ");
     log(`Normalized search term to ${term}`);
 
     if (!term?.length && !filter_only) {
@@ -932,8 +940,6 @@ export class Pagefind {
       basePath: indexPath,
       ...options,
     });
-    this.instances.push(newInstance);
-
     // Secondary instances rely on the primary instance having
     // loaded the webassembly, so we must wait for that to succeed.
     while (this.primary.wasm === null) {
@@ -944,8 +950,17 @@ export class Pagefind {
       load_wasm: false,
     });
 
+    const aliases = Object.entries(newInstance.substringAliases);
+    if (
+      aliases.length !== Object.keys(this.primary.substringAliases).length ||
+      aliases.some(([source, target]) => this.primary.substringAliases[source] !== target)
+    ) {
+      throw new Error("Merged Pagefind indexes must use identical substring_aliases maps");
+    }
+
     const { language, ...remainingOptions } = options;
     await newInstance.options(remainingOptions);
+    this.instances.push(newInstance);
   }
 
   mergeFilters(filters: PagefindFilterCounts[]) {

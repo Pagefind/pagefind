@@ -469,7 +469,7 @@ impl SearchIndex {
             for (word, word_data) in self.find_word_extensions(&term) {
                 let length_differential: u8 = (word.len().abs_diff(term.len()) + 1)
                     .try_into()
-                    .unwrap_or(std::u8::MAX);
+                    .unwrap_or(u8::MAX);
                 let length_bonus =
                     word_length_bonus(length_differential, self.ranking_weights.term_similarity);
 

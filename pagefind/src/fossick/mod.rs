@@ -21,6 +21,7 @@ use crate::fossick::splitting::{
 use crate::fragments::{PageAnchorData, PageFragment, PageFragmentData};
 use crate::SearchOptions;
 use parser::DomParser;
+pub(crate) use splitting::normalize_diacritics;
 
 use self::parser::DomParserResult;
 
@@ -38,7 +39,7 @@ mod splitting;
 pub struct FossickedWord {
     pub position: u32,
     pub weight: u8,
-    /// The original word before diacritic normalization, if it differs from the normalized form.
+    /// The original word before diacritic and alias normalization, if different.
     pub original_word: Option<String>,
 }
 
@@ -46,7 +47,7 @@ pub struct FossickedWord {
 pub struct MetaFossickedWord {
     pub field_id: u16,
     pub position: u32,
-    /// The original word before diacritic normalization, if it differs from the normalized form.
+    /// The original word before diacritic and alias normalization, if different.
     pub original_word: Option<String>,
 }
 
@@ -416,7 +417,7 @@ impl Fossicker {
         let mut max_word_index = 0;
         let weight_multiplier = 24.0;
         let weight_max = 10.0;
-        debug_assert!(((weight_max * weight_multiplier) as u8) < std::u8::MAX);
+        debug_assert!(((weight_max * weight_multiplier) as u8) < u8::MAX);
 
         let mut weight_stack: Vec<u8> = vec![(1.0 * weight_multiplier) as u8];
 
@@ -507,19 +508,28 @@ impl Fossicker {
 
             let word_weight = *weight_stack.last().unwrap_or(&1);
 
-            let mut indexable_words =
-                get_indexable_words(&base_word, stemmer.as_ref(), &options.include_characters);
+            let mut indexable_words = get_indexable_words(
+                &base_word,
+                stemmer.as_ref(),
+                &options.include_characters,
+                &options.substring_aliases,
+            );
             let dotted_tails = get_dotted_tails(
                 &base_word,
                 stemmer.as_ref(),
                 &options.include_characters,
+                &options.substring_aliases,
                 &indexable_words,
             );
             indexable_words.extend(dotted_tails);
             let mut cross_bigram = None;
             if segmented {
-                let bigrams =
-                    get_indexable_bigrams(&base_word, stemmer.as_ref(), &indexable_words);
+                let bigrams = get_indexable_bigrams(
+                    &base_word,
+                    stemmer.as_ref(),
+                    &indexable_words,
+                    &options.substring_aliases,
+                );
                 indexable_words.extend(bigrams);
                 // The pair that spans the boundary from the previous segment is
                 // indexed against that segment, so it is tracked separately
@@ -528,6 +538,7 @@ impl Fossicker {
                     previous_cluster,
                     stemmer.as_ref(),
                     &indexable_words,
+                    &options.substring_aliases,
                 );
             }
 
@@ -537,7 +548,7 @@ impl Fossicker {
                 .count()
                 + usize::from(cross_bigram.is_some());
             let partial_weight = if compound_count > 0 && word_weight > 0 {
-                (word_weight / compound_count.try_into().unwrap_or(std::u8::MAX)).max(1)
+                (word_weight / compound_count.try_into().unwrap_or(u8::MAX)).max(1)
             } else {
                 0
             };
@@ -646,8 +657,12 @@ impl Fossicker {
         for (field_id, field_name) in field_order.iter().enumerate() {
             if let Some(field_value) = meta.get(field_name) {
                 for (word_idx, word) in field_value.split_whitespace().enumerate() {
-                    let indexable_words =
-                        get_indexable_words(word, stemmer.as_ref(), &options.include_characters);
+                    let indexable_words = get_indexable_words(
+                        word,
+                        stemmer.as_ref(),
+                        &options.include_characters,
+                        &options.substring_aliases,
+                    );
 
                     for indexable in indexable_words {
                         let entry = MetaFossickedWord {
@@ -663,7 +678,6 @@ impl Fossicker {
 
         map
     }
-
 }
 
 /// The URL spec's path percent-encode set, minus `/` so that the separators
@@ -800,6 +814,27 @@ mod tests {
         _ = f.read_synthetic_sync(&test_opts());
 
         f
+    }
+
+    #[test]
+    fn aliases_canonicalize_body_and_searchable_metadata_only() {
+        let html = "<html lang=\"und\"><head><title>Łódź</title></head><body>\
+            <p data-pagefind-meta=\"custom\" data-pagefind-filter=\"city\" data-pagefind-sort=\"city\">Łódź</p>\
+            </body></html>";
+        let mut options = test_opts();
+        options.substring_aliases = BTreeMap::from([("ł".into(), "l".into())]);
+        let data = Fossicker::new_synthetic(None, Some("/Łódź/".into()), html.into())
+            .fossick_sync(&options)
+            .unwrap();
+        assert!(data.word_data.contains_key("lodz"));
+        assert!(data.meta_word_data.contains_key("lodz"));
+        assert!(!data.word_data.contains_key("łodz"));
+        assert_eq!(data.fragment.data.meta["title"], "Łódź");
+        assert_eq!(data.fragment.data.meta["custom"], "Łódź");
+        assert_eq!(data.fragment.data.filters["city"], vec!["Łódź"]);
+        assert_eq!(data.sort["city"], "Łódź");
+        assert!(data.fragment.data.content.contains("Łódź"));
+        assert_eq!(data.url, "/Łódź/");
     }
 
     #[tokio::test]
@@ -1227,10 +1262,7 @@ mod tests {
         assert_eq!(position("的错"), position("我的"));
         assert_eq!(position("错"), position("我的") + 1);
 
-        assert_eq!(
-            content,
-            "哎呀\u{200b}！ \u{200b}我的\u{200b}错\u{200b}。"
-        );
+        assert_eq!(content, "哎呀\u{200b}！ \u{200b}我的\u{200b}错\u{200b}。");
     }
 
     #[cfg(feature = "extended")]

@@ -4,7 +4,7 @@ use anyhow::{bail, Result};
 use clap::Parser;
 use rust_patch::Patch;
 use serde::{Deserialize, Serialize};
-use std::{env, path::PathBuf};
+use std::{collections::BTreeMap, env, path::PathBuf, str::FromStr};
 use twelf::config;
 use typed_builder::TypedBuilder;
 
@@ -95,6 +95,15 @@ pub(crate) struct PagefindInboundConfig {
     )]
     #[clap(required = false)]
     pub(crate) include_characters: Option<String>,
+
+    #[clap(
+        long,
+        value_parser = SubstringAliases::from_str,
+        help = "Canonical search forms as a JSON object, e.g. '{\"ł\":\"l\",\"æ\":\"ae\"}'. Sources must be single lowercase characters."
+    )]
+    #[clap(required = false)]
+    #[serde(default)]
+    pub(crate) substring_aliases: Option<SubstringAliases>,
 
     #[clap(
         long,
@@ -207,8 +216,73 @@ pub struct PagefindServiceConfig {
     /// Include these characters when indexing and searching words.
     pub(crate) include_characters: Option<String>,
     #[patch(as_option)]
+    /// Search equivalences from single lowercase characters to canonical strings.
+    /// Applied after diacritic normalization. Defaults to an empty map.
+    #[builder(setter(!strip_option, transform = |aliases: BTreeMap<String, String>| Some(SubstringAliases(aliases))))]
+    pub(crate) substring_aliases: Option<SubstringAliases>,
+    #[patch(as_option)]
     /// The maximum number of fragment files to output per language.
     pub(crate) max_fragments: Option<u32>,
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+// TypedBuilder exposes field types in its generated public type state.
+#[doc(hidden)]
+pub struct SubstringAliases(pub(crate) BTreeMap<String, String>);
+
+impl<'de> Deserialize<'de> for SubstringAliases {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        struct AliasVisitor;
+        impl<'de> serde::de::Visitor<'de> for AliasVisitor {
+            type Value = SubstringAliases;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("a JSON object or a JSON object string")
+            }
+
+            fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                let mut aliases = BTreeMap::new();
+                while let Some((source, target)) = map.next_entry::<String, String>()? {
+                    if aliases.contains_key(&source) {
+                        return Err(serde::de::Error::custom(format!(
+                            "Duplicate substring alias source {source:?}"
+                        )));
+                    }
+                    aliases.insert(source, target);
+                }
+                Ok(SubstringAliases(aliases))
+            }
+
+            fn visit_str<E>(self, value: &str) -> Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                serde_json::from_str(value).map_err(E::custom)
+            }
+
+            fn visit_string<E>(self, value: String) -> Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                self.visit_str(&value)
+            }
+        }
+        deserializer.deserialize_any(AliasVisitor)
+    }
+}
+
+impl FromStr for SubstringAliases {
+    type Err = String;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        serde_json::from_str(value).map_err(|error| error.to_string())
+    }
 }
 
 mod defaults {
@@ -240,6 +314,7 @@ pub(crate) struct SearchOptions {
     pub(crate) glob: String,
     pub(crate) force_language: Option<String>,
     pub(crate) include_characters: Vec<char>,
+    pub(crate) substring_aliases: BTreeMap<String, String>,
     pub(crate) version: &'static str,
     pub(crate) logger: Logger,
     pub(crate) keep_index_url: bool,
@@ -313,6 +388,11 @@ impl SearchOptions {
                 include_characters.extend(custom_include_characters.chars());
             }
 
+            let substring_aliases = validate_aliases(
+                config.substring_aliases.unwrap_or_default().0,
+                &include_characters,
+            )?;
+
             Ok(Self {
                 working_directory,
                 site_source,
@@ -322,6 +402,7 @@ impl SearchOptions {
                 glob: config.glob,
                 force_language: config.force_language,
                 include_characters,
+                substring_aliases,
                 version: env!("CARGO_PKG_VERSION"),
                 logger: Logger::new(
                     log_level,
@@ -340,6 +421,71 @@ impl SearchOptions {
             })
         }
     }
+}
+
+fn validate_aliases(
+    aliases: BTreeMap<String, String>,
+    include_characters: &[char],
+) -> Result<BTreeMap<String, String>> {
+    for (source, target) in &aliases {
+        if source.chars().count() != 1 {
+            bail!(
+                "Invalid substring alias source {:?}: it must contain exactly one Unicode scalar",
+                source
+            );
+        }
+        if target.is_empty() {
+            bail!(
+                "Invalid substring alias {:?}: target must be non-empty",
+                source
+            );
+        }
+        if source.chars().any(char::is_whitespace) || target.chars().any(char::is_whitespace) {
+            bail!(
+                "Invalid substring alias {:?}: source and target must not contain whitespace",
+                source
+            );
+        }
+        if source != &source.to_lowercase() || target != &target.to_lowercase() {
+            bail!(
+                "Invalid substring alias {:?}: source and target must be lowercase",
+                source
+            );
+        }
+        if source.chars().any(|character| {
+            !character.is_alphanumeric() && !include_characters.contains(&character)
+        }) {
+            bail!("Invalid substring alias {:?}: source contains a character excluded by tokenizer rules", source);
+        }
+        if crate::fossick::normalize_diacritics(source).is_some()
+            || crate::fossick::normalize_diacritics(target).is_some()
+        {
+            bail!("Invalid substring alias {:?}: source and target must be stable under diacritic normalization", source);
+        }
+        if source == target {
+            bail!(
+                "Invalid substring alias {:?}: identity mappings are not allowed",
+                source
+            );
+        }
+        if target.chars().any(|character| {
+            !character.is_alphanumeric() && !include_characters.contains(&character)
+        }) {
+            bail!("Invalid substring alias {:?}: target contains a character excluded by tokenizer rules", source);
+        }
+    }
+    for (source, target) in &aliases {
+        if aliases
+            .keys()
+            .any(|configured_source| target.contains(configured_source))
+        {
+            bail!(
+                "Invalid substring alias {:?}: target contains a configured source character",
+                source
+            );
+        }
+    }
+    Ok(aliases)
 }
 
 impl ConfigWarnings {
@@ -376,5 +522,163 @@ impl ConfigWarnings {
         }
 
         strings
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::CommandFactory;
+    use twelf::Layer;
+
+    fn map(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
+        pairs
+            .iter()
+            .map(|(source, target)| (source.to_string(), target.to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn aliases_validate_canonical_sources_and_expandable_targets() {
+        let aliases = map(&[("ł", "l"), ("æ", "ae"), ("ħ", "h"), ("ґ", "г")]);
+        assert_eq!(validate_aliases(aliases.clone(), &[]).unwrap(), aliases);
+        assert!(validate_aliases(BTreeMap::new(), &[]).is_ok());
+        assert!(validate_aliases(map(&[("+", "plus")]), &['+']).is_ok());
+        assert!(validate_aliases(map(&[("ł", "+")]), &['+']).is_ok());
+    }
+
+    #[test]
+    fn invalid_aliases_fail_before_options_are_created() {
+        for (source, target) in [
+            ("", "l"),
+            ("ch", "c"),
+            ("ł", ""),
+            (" ", "x"),
+            ("ł", "a b"),
+            ("Ł", "l"),
+            ("ł", "L"),
+            ("ą", "a"),
+            ("ł", "á"),
+            ("ł", "a\u{301}"),
+            ("ł", "ł"),
+            ("+", "plus"),
+            ("ł", "+"),
+            ("ł", "alł"),
+        ] {
+            let config: PagefindInboundConfig = serde_json::from_value(serde_json::json!({
+                "service": true, "substring_aliases": {source: target}
+            }))
+            .unwrap();
+            assert!(
+                SearchOptions::load(config).is_err(),
+                "accepted {source:?} -> {target:?}"
+            );
+        }
+        assert!(validate_aliases(map(&[("ł", "l"), ("l", "x")]), &[]).is_err());
+        assert!(validate_aliases(map(&[("ł", "l"), ("l", "ł")]), &[]).is_err());
+    }
+
+    #[test]
+    fn aliases_deserialize_objects_and_json_strings_and_reject_duplicates() {
+        let json = r#"{"ł":"l","æ":"ae"}"#;
+        let aliases: SubstringAliases = serde_json::from_str(json).unwrap();
+        let string_aliases: SubstringAliases =
+            serde_json::from_value(serde_json::json!(json)).unwrap();
+        assert_eq!(aliases.0, string_aliases.0);
+        assert_eq!(
+            serde_json::to_string(&aliases).unwrap(),
+            r#"{"æ":"ae","ł":"l"}"#
+        );
+        for json in [r#"{"ł":"l","ł":"x"}"#, r#"{"ł":5}"#, "[]", "null"] {
+            assert!(SubstringAliases::from_str(json).is_err(), "accepted {json}");
+        }
+        let duplicate_string = serde_json::json!(r#"{"ł":"l","ł":"x"}"#);
+        assert!(serde_json::from_value::<SubstringAliases>(duplicate_string).is_err());
+    }
+
+    #[test]
+    fn cli_alias_map_replaces_the_lower_priority_map_including_with_empty_map() {
+        for (json, expected) in [
+            (r#"{"æ":"ae"}"#, map(&[("æ", "ae")])),
+            ("{}", BTreeMap::new()),
+        ] {
+            let matches = PagefindInboundConfig::command()
+                .try_get_matches_from(["pagefind", "--site", "public", "--substring-aliases", json])
+                .unwrap();
+            let lower = PagefindInboundConfig::command()
+                .try_get_matches_from(["pagefind", "--substring-aliases", r#"{"ł":"l"}"#])
+                .unwrap();
+            let config =
+                PagefindInboundConfig::with_layers(&[Layer::Clap(lower), Layer::Clap(matches)])
+                    .unwrap();
+            assert_eq!(
+                SearchOptions::load(config).unwrap().substring_aliases,
+                expected
+            );
+        }
+    }
+
+    #[test]
+    fn service_builder_accepts_a_typed_string_map() {
+        let aliases = map(&[("ł", "l")]);
+        let config = PagefindServiceConfig::builder()
+            .substring_aliases(aliases.clone())
+            .build();
+        assert_eq!(config.substring_aliases.unwrap().0, aliases);
+    }
+
+    #[test]
+    fn structured_config_formats_accept_alias_maps() {
+        for (extension, content) in [
+            (
+                "json",
+                r#"{"site":"public","substring_aliases":{"ł":"l","æ":"ae"}}"#,
+            ),
+            (
+                "yaml",
+                "site: public\nsubstring_aliases:\n  ł: l\n  æ: ae\n",
+            ),
+            (
+                "toml",
+                "site = \"public\"\n[substring_aliases]\n\"ł\" = \"l\"\n\"æ\" = \"ae\"\n",
+            ),
+        ] {
+            let path = env::temp_dir().join(format!(
+                "pagefind-aliases-{}.{}",
+                std::process::id(),
+                extension
+            ));
+            std::fs::write(&path, content).unwrap();
+            let layer = match extension {
+                "json" => Layer::Json(path.clone()),
+                "yaml" => Layer::Yaml(path.clone()),
+                _ => Layer::Toml(path.clone()),
+            };
+            let config = PagefindInboundConfig::with_layers(&[layer]);
+            std::fs::remove_file(path).unwrap();
+            assert_eq!(
+                SearchOptions::load(config.unwrap())
+                    .unwrap()
+                    .substring_aliases,
+                map(&[("ł", "l"), ("æ", "ae")])
+            );
+        }
+    }
+
+    #[test]
+    fn environment_accepts_json_alias_maps() {
+        // A dedicated prefix avoids interacting with other tests' PAGEFIND_* variables.
+        env::set_var("PAGEFIND_ALIAS_TEST_SITE", "public");
+        env::set_var("PAGEFIND_ALIAS_TEST_SUBSTRING_ALIASES", r#"{"ł":"l"}"#);
+        let config =
+            PagefindInboundConfig::with_layers(&[Layer::Env(Some("PAGEFIND_ALIAS_TEST_".into()))]);
+        env::remove_var("PAGEFIND_ALIAS_TEST_SITE");
+        env::remove_var("PAGEFIND_ALIAS_TEST_SUBSTRING_ALIASES");
+        assert_eq!(
+            SearchOptions::load(config.unwrap())
+                .unwrap()
+                .substring_aliases,
+            map(&[("ł", "l")])
+        );
     }
 }

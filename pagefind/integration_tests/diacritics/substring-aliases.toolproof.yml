@@ -1,0 +1,47 @@
+name: Substring aliases canonicalize search while preserving source data
+steps:
+  - step: I have the environment variable "PAGEFIND_SITE" set to "public"
+  - step: >-
+      I have the environment variable "PAGEFIND_SUBSTRING_ALIASES" set to '{"ł":"l","æ":"ae"}'
+  - step: I have a "public/source/index.html" file with the content {html}
+    html: |-
+      <!DOCTYPE html><html lang="und"><head><title>Łódź</title></head><body>
+      <h1>Łódź æ</h1><p>gap visit-Łódź city.Łódź_centre ł</p>
+      <p data-pagefind-meta="custom" data-pagefind-filter="city" data-pagefind-sort="city">Łódź</p>
+      </body></html>
+  - step: I have a "public/canonical/index.html" file with the content {html}
+    html: |-
+      <!DOCTYPE html><html lang="und"><head><title>lodz</title></head><body>
+      <h1>lodz ae</h1><p>l</p></body></html>
+  - macro: I run Pagefind
+  - step: I serve the directory "public"
+  - step: In my browser, I load "/source/"
+  - step: In my browser, I evaluate {js}
+    js: |-
+      const pagefind = await import('/pagefind/pagefind.js');
+      for (const query of ['lodz', 'ŁÓDŹ', 'æ', 'ae', 'l', 'ł', '"Łódź æ"']) {
+        const search = await pagefind.search(query);
+        const pages = await Promise.all(search.results.map(result => result.data()));
+        toolproof.assert_eq(JSON.stringify(pages.map(page => page.url).sort()), JSON.stringify(['/canonical/', '/source/']));
+      }
+      const search = await pagefind.search('lodz');
+      const pages = await Promise.all(search.results.map(result => result.data()));
+      const source = pages.find(page => page.url === '/source/');
+      toolproof.assert_eq(source.meta.title, 'Łódź æ');
+      toolproof.assert_eq(source.meta.custom, 'Łódź');
+      toolproof.assert_eq(JSON.stringify(source.filters.city), JSON.stringify(['Łódź']));
+      toolproof.assert_eq(source.content.includes('Łódź æ'), true);
+      toolproof.assert_eq(source.excerpt.includes('<mark>Łódź</mark>'), true);
+      const metadata = await (await fetch('/pagefind/pagefind-entry.json')).json();
+      toolproof.assert_eq(JSON.stringify(metadata.substring_aliases), JSON.stringify({'æ': 'ae', 'ł': 'l'}));
+      const dotted = await pagefind.search('lodz_centre');
+      toolproof.assert_eq(dotted.results.length, 1);
+      const phrase = await pagefind.search('"æ Łódź"');
+      toolproof.assert_eq(phrase.results.length, 0);
+      await pagefind.options({ exactDiacritics: true });
+      for (const [query, url] of [['łódź', '/source/'], ['lodz', '/canonical/'], ['æ', '/source/'], ['ae', '/canonical/']]) {
+        const result = await pagefind.search(query);
+        const pages = await Promise.all(result.results.map(result => result.data()));
+        toolproof.assert_eq(JSON.stringify(pages.map(page => page.url)), JSON.stringify([url]));
+      }
+  - step: In my browser, the console should be empty

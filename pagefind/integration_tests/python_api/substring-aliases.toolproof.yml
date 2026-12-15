@@ -1,0 +1,30 @@
+name: Python API forwards substring aliases and rejects invalid maps
+platforms:
+  - linux
+  - mac
+steps:
+  - ref: ./background.toolproof.yml
+  - step: I have a "public/run.py" file with the content {python}
+    python: |-
+      import sys
+      sys.path.append('%toolproof_process_directory%/wrappers/python/src')
+      import asyncio
+      import json
+      from pagefind.index import PagefindIndex
+
+      async def main():
+          async with PagefindIndex({'substring_aliases': {'ł': 'l', 'æ': 'ae'}}) as index:
+              await index.add_html_file(content='<html><body>Łódź æ</body></html>', source_path='source/index.html')
+              files = await index.get_files()
+              entry = next(file for file in files if file['path'] == 'pagefind-entry.json')
+              assert json.loads(entry['content'])['substring_aliases'] == {'æ': 'ae', 'ł': 'l'}
+          try:
+              async with PagefindIndex({'substring_aliases': {'ch': 'c'}}):
+                  raise AssertionError('Invalid aliases accepted')
+          except Exception as error:
+              assert 'Invalid config supplied' in str(error), str(error)
+          print('Aliases verified')
+
+      asyncio.run(main())
+  - macro: I run Pagefind Python as "run.py" in "public"
+  - step: stdout should contain "Aliases verified"

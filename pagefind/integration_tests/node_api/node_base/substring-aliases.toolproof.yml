@@ -1,0 +1,23 @@
+name: Node API forwards substring aliases and rejects invalid maps
+platforms:
+  - linux
+  - mac
+steps:
+  - ref: ./background.toolproof.yml
+  - step: I have a "public/index.js" file with the content {js}
+    js: |-
+      import assert from 'node:assert/strict';
+      import * as pagefind from 'pagefind';
+      const { index, errors } = await pagefind.createIndex({ substringAliases: {ł: 'l', æ: 'ae'} });
+      assert.equal(errors.length, 0);
+      await index.addHTMLFile({sourcePath: 'source/index.html', content: '<html><body>Łódź æ</body></html>'});
+      const { files } = await index.getFiles();
+      const entry = files.find(file => file.path === 'pagefind-entry.json');
+      const metadata = JSON.parse(new TextDecoder().decode(entry.content));
+      assert.deepEqual(metadata.substring_aliases, {æ: 'ae', ł: 'l'});
+      const invalid = await pagefind.createIndex({ substringAliases: {ch: 'c'} });
+      assert.ok(invalid.errors.length);
+      await pagefind.close();
+      console.log('Aliases verified');
+  - macro: I run Pagefind Node as "index.js" in "public"
+  - step: stdout should contain "Aliases verified"

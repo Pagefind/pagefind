@@ -1,0 +1,46 @@
+name: Repeated substring aliases combine with partially normalized diacritics
+steps:
+  - step: I have the environment variable "PAGEFIND_SITE" set to "public"
+  - step: >-
+      I have the environment variable "PAGEFIND_SUBSTRING_ALIASES" set to '{"ł":"l"}'
+  - step: I have a "public/city/index.html" file with the content {html}
+    html: |-
+      <!DOCTYPE html><html lang="und"><head><title>City</title></head>
+      <body><p>łódź</p></body></html>
+  - step: I have a "public/repeated/index.html" file with the content {html}
+    html: |-
+      <!DOCTYPE html><html lang="und"><head><title>Repeated aliases</title></head>
+      <body><p>ałblcłdł</p></body></html>
+  - step: I have a "public/mixed/index.html" file with the content {html}
+    html: |-
+      <!DOCTYPE html><html lang="und"><head><title>Mixed accents</title></head>
+      <body><p>ąłć</p></body></html>
+  - macro: I run Pagefind
+  - step: I serve the directory "public"
+  - step: In my browser, I load "/city/"
+  - step: In my browser, I evaluate {js}
+    js: |-
+      const pagefind = await import('/pagefind/pagefind.js');
+      const cases = [
+        { source: 'łódź', url: '/city/', letters: ['łl', 'óo', 'd', 'źz'] },
+        { source: 'ałblcłdł', url: '/repeated/', letters: ['a', 'łl', 'b', 'lł', 'c', 'łl', 'd', 'łl'] },
+        { source: 'ąłć', url: '/mixed/', letters: ['ąa', 'łl', 'ćc'] },
+      ];
+      for (const { source, url, letters } of cases) {
+        // Cover every combination, including queries that replace a source l with ł.
+        const queries = letters.reduce(
+          (prefixes, choices) => prefixes.flatMap(prefix => [...choices].map(letter => prefix + letter)),
+          [''],
+        );
+        for (const query of queries) {
+          for (const term of [query, `"${query}"`]) {
+            const search = await pagefind.search(term);
+            const pages = await Promise.all(search.results.map(result => result.data()));
+            toolproof.assert_eq(JSON.stringify(pages.map(page => page.url)), JSON.stringify([url]));
+            // Paragraphs receive sentence punctuation in content and excerpts.
+            toolproof.assert_eq(pages[0].content, `${source}.`);
+            toolproof.assert_eq(pages[0].excerpt, `<mark>${source}.</mark>`);
+          }
+        }
+      }
+  - step: In my browser, the console should be empty

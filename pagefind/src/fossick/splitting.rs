@@ -4,6 +4,7 @@ use hashbrown::HashSet;
 use lazy_static::lazy_static;
 use pagefind_stem::Stemmer;
 use regex::Regex;
+use std::{borrow::Cow, collections::BTreeMap};
 use unicode_normalization::UnicodeNormalization;
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -18,7 +19,7 @@ lazy_static! {
 pub struct IndexableWord {
     pub stemmed: String,
     pub is_compound_part: bool,
-    /// The original word before diacritic normalization (if different)
+    /// The original word before diacritic and alias normalization (if different).
     pub original: Option<String>,
 }
 
@@ -31,24 +32,18 @@ pub fn get_indexable_words(
     raw_word: &str,
     stemmer: Option<&Stemmer>,
     include_characters: &[char],
+    aliases: &BTreeMap<String, String>,
 ) -> Vec<IndexableWord> {
     let mut results = Vec::new();
 
     let normalized_word = normalize_word(raw_word, include_characters);
 
     if !normalized_word.is_empty() {
-        results.push(stem_word(&normalized_word, stemmer, false));
+        results.push(stem_word(&normalized_word, stemmer, false, aliases));
     }
 
     for suffix in katakana_suffixes(raw_word) {
-        let suffix_diacritic = normalize_diacritics(suffix);
-        results.push(IndexableWord {
-            stemmed: suffix_diacritic
-                .clone()
-                .unwrap_or_else(|| suffix.to_string()),
-            original: suffix_diacritic.map(|_| suffix.to_string()),
-            is_compound_part: true,
-        });
+        results.push(stem_word(suffix, None, true, aliases));
     }
 
     let possibly_compound = raw_word.chars().any(|c| !c.is_alphanumeric())
@@ -67,31 +62,19 @@ pub fn get_indexable_words(
 
         // Only index two+ character words
         for part_word in part_words.into_iter().filter(|w| w.len() > 1) {
-            let part_diacritic = normalize_diacritics(part_word);
-
-            let stemmed_part = if let Some(stemmer) = stemmer {
-                stemmer
-                    .stem(part_diacritic.as_deref().unwrap_or(part_word))
-                    .into_owned()
-            } else {
-                part_diacritic
-                    .clone()
-                    .unwrap_or_else(|| part_word.to_string())
-            };
-
-            results.push(IndexableWord {
-                stemmed: stemmed_part,
-                original: part_diacritic.map(|_| part_word.to_string()),
-                is_compound_part: true,
-            });
+            results.push(stem_word(part_word, stemmer, true, aliases));
         }
     }
 
     if let Some(extras) = extras {
         for extra in extras {
+            let (stemmed, original) = match replace_aliases(&extra, aliases) {
+                Cow::Borrowed(_) => (extra, None),
+                Cow::Owned(aliased) => (aliased, Some(extra)),
+            };
             results.push(IndexableWord {
-                stemmed: extra,
-                original: None,
+                original,
+                stemmed,
                 is_compound_part: false,
             });
         }
@@ -107,6 +90,7 @@ pub fn get_dotted_tails(
     raw_word: &str,
     stemmer: Option<&Stemmer>,
     include_characters: &[char],
+    aliases: &BTreeMap<String, String>,
     existing: &[IndexableWord],
 ) -> Vec<IndexableWord> {
     let mut tails = Vec::new();
@@ -131,7 +115,7 @@ pub fn get_dotted_tails(
         if tail_normalized.chars().count() < 2 {
             continue;
         }
-        let tail_word = stem_word(&tail_normalized, stemmer, true);
+        let tail_word = stem_word(&tail_normalized, stemmer, true, aliases);
         if !seen.contains(tail_word.stemmed.as_str())
             && seen_tails.insert(tail_word.stemmed.clone())
         {
@@ -147,11 +131,12 @@ pub fn get_indexable_bigrams(
     raw_word: &str,
     stemmer: Option<&Stemmer>,
     existing: &[IndexableWord],
+    aliases: &BTreeMap<String, String>,
 ) -> Vec<IndexableWord> {
     let mut seen: HashSet<String> = existing.iter().map(|w| w.stemmed.clone()).collect();
     let mut bigrams = Vec::new();
     for bigram in pair_bigrams(raw_word, None) {
-        let bigram = stem_word(&bigram, stemmer, true);
+        let bigram = stem_word(&bigram, stemmer, true, aliases);
         if seen.insert(bigram.stemmed.clone()) {
             bigrams.push(bigram);
         }
@@ -167,8 +152,14 @@ pub fn get_indexable_cross_bigram(
     previous_cluster: Option<&str>,
     stemmer: Option<&Stemmer>,
     existing: &[IndexableWord],
+    aliases: &BTreeMap<String, String>,
 ) -> Option<IndexableWord> {
-    let bigram = stem_word(&cross_pair(raw_word, previous_cluster)?, stemmer, true);
+    let bigram = stem_word(
+        &cross_pair(raw_word, previous_cluster)?,
+        stemmer,
+        true,
+        aliases,
+    );
     if existing.iter().any(|w| w.stemmed == bigram.stemmed) {
         return None;
     }
@@ -196,22 +187,31 @@ fn stem_word(
     normalized_word: &str,
     stemmer: Option<&Stemmer>,
     is_compound_part: bool,
+    aliases: &BTreeMap<String, String>,
 ) -> IndexableWord {
     let diacritic_normalized = normalize_diacritics(normalized_word);
+    let aliased = replace_aliases(
+        diacritic_normalized.as_deref().unwrap_or(normalized_word),
+        aliases,
+    );
 
-    let stemmed = if let Some(stemmer) = stemmer {
-        stemmer
-            .stem(diacritic_normalized.as_deref().unwrap_or(normalized_word))
-            .into_owned()
+    let original = if diacritic_normalized.is_some() || matches!(aliased, Cow::Owned(_)) {
+        Some(normalized_word.to_string())
     } else {
-        diacritic_normalized
-            .clone()
-            .unwrap_or_else(|| normalized_word.to_string())
+        None
+    };
+    let stemmed = if let Some(stemmer) = stemmer {
+        stemmer.stem(&aliased).into_owned()
+    } else {
+        match aliased {
+            Cow::Owned(aliased) => aliased,
+            Cow::Borrowed(_) => diacritic_normalized.unwrap_or_else(|| normalized_word.to_string()),
+        }
     };
 
     IndexableWord {
         stemmed,
-        original: diacritic_normalized.map(|_| normalized_word.to_string()),
+        original,
         is_compound_part,
     }
 }
@@ -221,16 +221,16 @@ fn is_segmented_cluster(cluster: &str) -> bool {
         cluster.chars().next().map(u32::from),
         Some(
             0x3400..=0x4DBF
-                | 0x4E00..=0x9FFF
-                | 0xF900..=0xFAFF
-                | 0x20000..=0x2FA1F
-                | 0x30000..=0x323AF
-                | 0x3041..=0x30FF
-                | 0x31F0..=0x31FF
-                | 0xFF66..=0xFF9F
-                | 0x0E00..=0x0EFF
-                | 0x1000..=0x109F
-                | 0x1780..=0x17FF
+            | 0x4E00..=0x9FFF
+            | 0xF900..=0xFAFF
+            | 0x20000..=0x2FA1F
+            | 0x30000..=0x323AF
+            | 0x3041..=0x30FF
+            | 0x31F0..=0x31FF
+            | 0xFF66..=0xFF9F
+            | 0x0E00..=0x0EFF
+            | 0x1000..=0x109F
+            | 0x1780..=0x17FF,
         )
     )
 }
@@ -308,7 +308,7 @@ fn katakana_suffixes(word: &str) -> Vec<&str> {
 /// (context: we index "café" as "cafe" for retrieval purposes,
 /// but we do still store each variant in the index,
 /// so matching diacritics are preferred when ranking search results)
-fn normalize_diacritics(word: &str) -> Option<String> {
+pub(crate) fn normalize_diacritics(word: &str) -> Option<String> {
     if word.is_ascii() || !has_decomposition(word) {
         return None;
     }
@@ -328,7 +328,10 @@ fn normalize_diacritics(word: &str) -> Option<String> {
     // Leave everything else decomposed for better search, for example in Hangul,
     // jamo are letters rather than combining marks. Composing them into syllable
     // blocks would stop a partially-typed syllable being a prefix of the indexed word
-    let normalized = if stripped.chars().any(|c| matches!(c, '\u{3099}' | '\u{309A}')) {
+    let normalized = if stripped
+        .chars()
+        .any(|c| matches!(c, '\u{3099}' | '\u{309A}'))
+    {
         stripped.nfc().collect::<String>()
     } else {
         stripped
@@ -339,6 +342,29 @@ fn normalize_diacritics(word: &str) -> Option<String> {
     } else {
         None
     }
+}
+
+fn replace_aliases<'a>(word: &'a str, aliases: &BTreeMap<String, String>) -> Cow<'a, str> {
+    if aliases.is_empty() {
+        return Cow::Borrowed(word);
+    }
+    let mut result: Option<String> = None;
+    // Keep string keys and isolate matching here so longer sources can be
+    // supported later without changing the configuration or callers.
+    for (offset, character) in word.char_indices() {
+        let source = &word[offset..offset + character.len_utf8()];
+        if let Some(replacement) = aliases.get(source) {
+            let result = result.get_or_insert_with(|| {
+                let mut result = String::with_capacity(word.len());
+                result.push_str(&word[..offset]);
+                result
+            });
+            result.push_str(replacement);
+        } else if let Some(result) = &mut result {
+            result.push(character);
+        }
+    }
+    result.map(Cow::Owned).unwrap_or(Cow::Borrowed(word))
 }
 
 fn has_decomposition(word: &str) -> bool {
@@ -386,13 +412,111 @@ fn get_discrete_words<S: AsRef<str>>(s: S) -> (String, Option<Vec<String>>) {
 #[cfg(test)]
 mod tests {
     use crate::fossick::get_stemmer;
+    use std::collections::BTreeMap;
 
     use super::*;
+
+    fn aliases() -> BTreeMap<String, String> {
+        BTreeMap::from([("ł".into(), "l".into()), ("æ".into(), "ae".into())])
+    }
+
+    #[test]
+    fn aliases_follow_diacritics_with_or_without_a_stemmer() {
+        let stemmer = get_stemmer("en");
+        for stemmer in [None, stemmer.as_ref()] {
+            for (input, canonical, original) in [
+                ("ŁÓDŹ", "lodz", "łódź"),
+                ("æ", "ae", "æ"),
+                ("lódz", "lodz", "lódz"),
+                ("łodź", "lodz", "łodź"),
+                ("lodź", "lodz", "lodź"),
+                ("ałblcłdł", "alblcldl", "ałblcłdł"),
+                ("albłcldł", "alblcldl", "albłcldł"),
+                ("ąłć", "alc", "ąłć"),
+                ("alć", "alc", "alć"),
+                ("ąlć", "alc", "ąlć"),
+            ] {
+                assert_eq!(
+                    get_indexable_words(input, stemmer, &[], &aliases())[0],
+                    IndexableWord {
+                        stemmed: canonical.into(),
+                        original: Some(original.into()),
+                        is_compound_part: false,
+                    }
+                );
+            }
+        }
+        assert_eq!(
+            get_indexable_words("ŁÓDŹ", None, &[], &BTreeMap::new())[0].stemmed,
+            "łodz"
+        );
+    }
+
+    #[test]
+    fn compound_and_dotted_terms_share_alias_normalization() {
+        let words = get_indexable_words("visit-Łódź", None, &[], &aliases());
+        assert!(words.iter().any(|word| word.stemmed == "lodz"
+            && word.original.as_deref() == Some("łódź")
+            && word.is_compound_part));
+        let words = get_indexable_words("city.Łódź_centre", None, &[], &aliases());
+        let tails = get_dotted_tails("city.Łódź_centre", None, &[], &aliases(), &words);
+        assert!(tails
+            .iter()
+            .any(|word| word.stemmed == "lodzcentre"
+                && word.original.as_deref() == Some("łódźcentre")));
+    }
+
+    #[test]
+    fn generated_segmented_terms_apply_aliases_and_preserve_variants() {
+        let aliases = BTreeMap::from([("學".into(), "学".into()), ("ト".into(), "と".into())]);
+        let bigrams = get_indexable_bigrams("學校前", None, &[], &aliases);
+        assert!(bigrams
+            .iter()
+            .any(|word| word.stemmed == "学校" && word.original.as_deref() == Some("學校")));
+        let cross = get_indexable_cross_bigram("校前", Some("學"), None, &[], &aliases).unwrap();
+        assert_eq!(cross.stemmed, "学校");
+        assert_eq!(cross.original.as_deref(), Some("學校"));
+        let suffixes = get_indexable_words("テスト", None, &[], &aliases);
+        assert!(suffixes.iter().any(|word| word.stemmed == "スと"
+            && word.is_compound_part
+            && word.original.as_deref() == Some("スト")));
+    }
+
+    #[test]
+    fn alias_replacements_are_simultaneous_not_recursive() {
+        // Validation currently rejects chains, but the replacement operation
+        // itself must never process text introduced by a previous replacement.
+        let aliases = BTreeMap::from([("a".into(), "b".into()), ("b".into(), "c".into())]);
+        assert_eq!(replace_aliases("ab", &aliases), "bc");
+    }
+
+    #[test]
+    fn alias_replacement_borrows_unchanged_words() {
+        assert!(matches!(
+            replace_aliases("hello", &BTreeMap::new()),
+            Cow::Borrowed("hello")
+        ));
+        assert!(matches!(
+            replace_aliases("hello", &aliases()),
+            Cow::Borrowed("hello")
+        ));
+        assert_eq!(replace_aliases("hello-łæ!", &aliases()), "hello-lae!");
+    }
+
+    #[test]
+    fn explicitly_included_emoji_aliases_apply_to_generated_terms() {
+        let aliases = BTreeMap::from([("🐝".into(), "bee".into())]);
+        let words = get_indexable_words("🐝-keeper", None, &['🐝'], &aliases);
+        assert!(words
+            .iter()
+            .any(|word| word.stemmed == "bee" && word.original.as_deref() == Some("🐝")));
+        assert!(!words.iter().any(|word| word.stemmed.contains('🐝')));
+    }
 
     #[test]
     fn indexable_words_simple() {
         let stemmer = get_stemmer("en");
-        let results = get_indexable_words("hello", stemmer.as_ref(), &[]);
+        let results = get_indexable_words("hello", stemmer.as_ref(), &[], &BTreeMap::new());
 
         assert_eq!(
             results,
@@ -426,9 +550,12 @@ mod tests {
             },
         ];
 
-        let camel_results = get_indexable_words("ThreeAntelopes", stemmer.as_ref(), &[]);
-        let kebab_results = get_indexable_words("three-antelopes", stemmer.as_ref(), &[]);
-        let snake_results = get_indexable_words("three_antelopes", stemmer.as_ref(), &[]);
+        let camel_results =
+            get_indexable_words("ThreeAntelopes", stemmer.as_ref(), &[], &BTreeMap::new());
+        let kebab_results =
+            get_indexable_words("three-antelopes", stemmer.as_ref(), &[], &BTreeMap::new());
+        let snake_results =
+            get_indexable_words("three_antelopes", stemmer.as_ref(), &[], &BTreeMap::new());
 
         assert_eq!(camel_results, expected);
         assert_eq!(kebab_results, expected);
@@ -438,7 +565,7 @@ mod tests {
     #[test]
     fn indexable_words_compound_diacritics() {
         let stemmer = get_stemmer("fr");
-        let results = get_indexable_words("café-crème", stemmer.as_ref(), &[]);
+        let results = get_indexable_words("café-crème", stemmer.as_ref(), &[], &BTreeMap::new());
 
         assert_eq!(
             results,
@@ -535,10 +662,7 @@ mod tests {
         // Han has nothing to normalize
         assert_eq!(normalize_diacritics("東京"), None);
         // Thai marks are stripped, as they are from the search query
-        assert_eq!(
-            normalize_diacritics("วิกิพีเดีย"),
-            Some("วกพเดย".to_string())
-        );
+        assert_eq!(normalize_diacritics("วิกิพีเดีย"), Some("วกพเดย".to_string()));
     }
 
     #[test]
@@ -569,7 +693,7 @@ mod tests {
     #[test]
     fn only_the_pair_spanning_two_segments_is_indexed_against_the_first() {
         let cross = |word: &str, previous: Option<&str>| {
-            get_indexable_cross_bigram(word, previous, None, &[])
+            get_indexable_cross_bigram(word, previous, None, &[], &BTreeMap::new())
                 .map(|bigram| bigram.stemmed)
                 .unwrap_or_default()
         };
@@ -589,12 +713,15 @@ mod tests {
             is_compound_part: false,
             original: None,
         }];
-        assert!(get_indexable_cross_bigram("學校", Some("的"), None, &existing).is_none());
+        assert!(
+            get_indexable_cross_bigram("學校", Some("的"), None, &existing, &BTreeMap::new())
+                .is_none()
+        );
     }
 
     #[test]
     fn two_cluster_words_are_not_duplicated() {
-        let results = get_indexable_words("學校", None, &[]);
+        let results = get_indexable_words("學校", None, &[], &BTreeMap::new());
         assert_eq!(
             results,
             vec![IndexableWord {
