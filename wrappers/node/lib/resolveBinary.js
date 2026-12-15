@@ -16,12 +16,25 @@ export function resolveBinaryPath(execnames = []) {
   const cpu = process.env.npm_config_arch || os.arch();
   const platform = process.platform === "win32" ? "windows" : process.platform;
 
+  const packageName = `@pagefind/${platform}-${cpu}`;
+
   for (const execname of execnames) {
     const executable = platform === "windows" ? `${execname}.exe` : execname;
 
     try {
-      return require.resolve(`@pagefind/${platform}-${cpu}/bin/${executable}`);
+      return require.resolve(`${packageName}/bin/${executable}`);
     } catch (e) {}
+  }
+
+  const { optionalDependencies } = require("../package.json");
+  const packageVersion = optionalDependencies[packageName];
+  if (packageVersion) {
+    throw new Error(
+      [
+        `Could not find the Pagefind binary for ${platform}-${cpu} in ${packageName}.`,
+        `Try reinstalling with optional dependencies enabled, or install ${packageName}@${packageVersion} directly.`,
+      ].join("\n"),
+    );
   }
 
   throw new Error(
