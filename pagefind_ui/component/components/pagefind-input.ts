@@ -8,7 +8,7 @@ const asyncSleep = (ms = 100): Promise<void> =>
 
 export class PagefindInput extends PagefindElement {
   static get observedAttributes(): string[] {
-    return ["placeholder", "debounce", "autofocus"];
+    return ["placeholder", "debounce"];
   }
 
   inputEl: HTMLInputElement | null = null;
@@ -17,7 +17,6 @@ export class PagefindInput extends PagefindElement {
 
   placeholder: string = "";
   debounce: number = 300;
-  autofocus: boolean = false;
 
   constructor() {
     super();
@@ -30,9 +29,6 @@ export class PagefindInput extends PagefindElement {
     if (this.hasAttribute("debounce")) {
       this.debounce =
         parseInt(this.getAttribute("debounce") || "300", 10) || 300;
-    }
-    if (this.hasAttribute("autofocus")) {
-      this.autofocus = this.hasAttribute("autofocus");
     }
   }
 
@@ -77,6 +73,7 @@ export class PagefindInput extends PagefindElement {
     this.inputEl.setAttribute("autocapitalize", "none");
     this.inputEl.setAttribute("enterkeyhint", "search");
     this.inputEl.setAttribute("placeholder", placeholderText);
+    // HTMLElement's own `autofocus` property reflects the host's attribute.
     if (this.autofocus) {
       this.inputEl.setAttribute("autofocus", "autofocus");
     }
