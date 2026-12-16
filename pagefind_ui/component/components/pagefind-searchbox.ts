@@ -216,7 +216,6 @@ export class PagefindSearchbox extends PagefindElement {
     return [
       "placeholder",
       "debounce",
-      "autofocus",
       "show-sub-results",
       "max-sub-results",
       "max-results",
@@ -246,7 +245,6 @@ export class PagefindSearchbox extends PagefindElement {
 
   private _userPlaceholder: string | null = null;
   debounce: number = 150;
-  autofocus: boolean = false;
   showSubResults: boolean = false;
   maxSubResults: number = 3;
   maxResults: number = 0; // 0 means no limit
@@ -290,9 +288,6 @@ export class PagefindSearchbox extends PagefindElement {
     if (this.hasAttribute("debounce")) {
       this.debounce =
         parseInt(this.getAttribute("debounce") || "150", 10) || 150;
-    }
-    if (this.hasAttribute("autofocus")) {
-      this.autofocus = this.hasAttribute("autofocus");
     }
     if (this.hasAttribute("show-sub-results")) {
       this.showSubResults = this.getAttribute("show-sub-results") !== "false";
@@ -386,6 +381,7 @@ export class PagefindSearchbox extends PagefindElement {
     this.inputEl.setAttribute("autocomplete", "off");
     this.inputEl.setAttribute("autocapitalize", "none");
     this.inputEl.placeholder = this.placeholder;
+    // HTMLElement's own `autofocus` property reflects the host's attribute.
     if (this.autofocus) {
       this.inputEl.setAttribute("autofocus", "autofocus");
     }
