@@ -4,7 +4,7 @@ import json
 import logging
 import os
 import shutil
-from contextlib import AbstractAsyncContextManager
+from contextlib import AbstractAsyncContextManager, suppress
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, cast
 
@@ -108,10 +108,13 @@ class PagefindService(AbstractAsyncContextManager["PagefindService"]):
         log.debug(f"launched {self._bin}: {self._backend}.")
         log.debug("polling for responses")
         self._poll_task = self._loop.create_task(self._wait_for_responses())
+        self._poll_task.add_done_callback(self._on_poll_done)
         log.debug(f"polling task created: {self._poll_task}")
         return self
 
     async def send(self, payload: InternalRequestPayload) -> InternalResponsePayload:
+        if self._poll_task.done() or self._backend.returncode is not None:
+            raise ConnectionError("Pagefind service is no longer running")
         self._message_id += 1
         message_id = self._message_id
         if (_ := self._responses.get(message_id)) is not None:
@@ -128,11 +131,20 @@ class PagefindService(AbstractAsyncContextManager["PagefindService"]):
         assert self._backend.stdin is not None
         req = InternalServiceRequest(message_id=message_id, payload=payload)
         log.debug(f"sending request: {req}")
-        self._backend.stdin.write(_encode(req) + b",")
-        # backend waits for a comma before responding
-        await self._backend.stdin.drain()
-        log.debug(f"request sent: {req}")
-        result = await future
+        try:
+            try:
+                # backend waits for a comma before responding
+                self._backend.stdin.write(_encode(req) + b",")
+                await self._backend.stdin.drain()
+            except OSError as exc:
+                if not future.done():
+                    raise ConnectionError("Failed to send request to Pagefind") from exc
+            result = await future
+        finally:
+            del self._responses[message_id]
+            # Cancellation during drain can leave a reader error unobserved.
+            if future.done() and not future.cancelled():
+                future.exception()
         if result["type"] == InternalResponseType.GET_FILES.value:  # these are HUGE
             if (files := result.get("files")) is not None:
                 files = cast(List[InternalSyntheticFile], files)
@@ -141,6 +153,20 @@ class PagefindService(AbstractAsyncContextManager["PagefindService"]):
         else:
             log.debug(f"received response: {result}")
         return result
+
+    def _on_poll_done(self, task: asyncio.Task[None]) -> None:
+        cause = None if task.cancelled() else task.exception()
+        message = "Pagefind service stopped responding"
+        if self._backend.returncode is not None:
+            message += f" (exit code {self._backend.returncode})"
+        for future in self._responses.values():
+            if not future.done():
+                error = ConnectionError(message)
+                error.__cause__ = cause
+                future.set_exception(error)
+        if self._backend.returncode is None:
+            with suppress(ProcessLookupError):
+                self._backend.terminate()
 
     async def _wait_for_responses(self) -> None:
         """
@@ -173,7 +199,8 @@ class PagefindService(AbstractAsyncContextManager["PagefindService"]):
                 assert self._message_id >= message_id, (
                     f"message_id out of order: incoming {message_id} > current: {self._message_id}"
                 )
-                if (future := self._responses.get(message_id)) is not None:
+                future = self._responses.get(message_id)
+                if future is not None and not future.done():
                     log.debug(f"resolving future for message {message_id}")
                     payload = resp["payload"]
                     if payload["type"] == InternalResponseType.ERROR.value:
@@ -196,13 +223,17 @@ class PagefindService(AbstractAsyncContextManager["PagefindService"]):
         log.debug("waiting for all responses to be resolved")
         try:
             # wait at most 5s for all responses to be resolved
-            await asyncio.wait_for(asyncio.gather(*self._responses.values()), timeout=5)
+            await asyncio.wait_for(
+                asyncio.gather(*self._responses.values(), return_exceptions=True),
+                timeout=5,
+            )
             log.debug("all responses resolved")
         except asyncio.TimeoutError:
             log.error("timed out waiting for responses to be resolved")
         self._poll_task.cancel()
-        self._backend.terminate()
-        await self._backend.wait()
+        await asyncio.gather(self._poll_task, return_exceptions=True)
+        # Drain any buffered output before waiting for the process to exit.
+        await self._backend.communicate()
         log.debug("backend terminated")
 
     async def __aenter__(self) -> "PagefindService":

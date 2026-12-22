@@ -44,3 +44,4 @@ echo "running integration tests ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~"
 echo
 
 python src/tests/integration.py
+python -m unittest discover -s src/tests
