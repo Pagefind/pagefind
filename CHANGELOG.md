@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+* Fixed a hang in the Python API when the Pagefind process exits before responding to pending requests.
+
 ## v1.6.0 (November 1, 2026)
 
 
