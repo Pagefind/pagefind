@@ -1,5 +1,5 @@
 use lazy_static::lazy_static;
-use lol_html::html_content::Element;
+use lol_html::html_content::{Element, UserData};
 use lol_html::{element, text, HtmlRewriter, Selector, Settings};
 use regex::Regex;
 use std::cell::RefCell;
@@ -164,6 +164,12 @@ impl<'a> DomParser<'a> {
                         }
                         Ok(())
                     })},
+                    // Flag the matching element before it is processed. A void element
+                    // has already returned to its parent by the end of the general handler.
+                    element!(custom_exclusions, |el| {
+                        el.set_user_data(NodeStatus::Ignored);
+                        Ok(())
+                    }),
                     enclose! { (data) element!(root, move |el| {
                         let explicit_ignore_flag = el.get_attribute("data-pagefind-ignore").map(|attr| {
                             match attr.to_ascii_lowercase().as_str() {
@@ -186,7 +192,14 @@ impl<'a> DomParser<'a> {
                         let index_attrs: Option<Vec<String>> = el.get_attribute("data-pagefind-index-attrs").map(|attr| attr.split(',').map(|a| a.trim().to_string()).collect());
                         let tag_name = el.tag_name();
 
-                        let status = if treat_as_body {
+                        let selector_ignored = el.user_data().downcast_ref::<NodeStatus>() == Some(&NodeStatus::Ignored);
+                        let status = if selector_ignored {
+                            if explicit_ignore_flag == Some(NodeStatus::Excluded) {
+                                NodeStatus::Excluded
+                            } else {
+                                NodeStatus::Ignored
+                            }
+                        } else if treat_as_body {
                             NodeStatus::Body
                         } else if let Some(explicit_ignore_flag) = explicit_ignore_flag {
                             explicit_ignore_flag
@@ -214,7 +227,7 @@ impl<'a> DomParser<'a> {
                             data.borrow_mut().anchor_titles.insert(anchor_id.clone(), title);
                         }
 
-                        if status != NodeStatus::Excluded {
+                        if status != NodeStatus::Excluded && !selector_ignored {
                             if let Some(attrs) = index_attrs {
                                 let parent = &data.borrow().current_node;
                                 for attr in attrs {
@@ -506,13 +519,6 @@ impl<'a> DomParser<'a> {
                         }
                         Ok(())
                     })},
-                    // If we hit a selector that should be excluded, mark whatever the current node is as such
-                    enclose! { (data) element!(custom_exclusions, move |_el| {
-                        let data = data.borrow_mut();
-                        let mut node = data.current_node.borrow_mut();
-                        node.status = NodeStatus::Ignored;
-                        Ok(())
-                    })},
                     // Slap any text we encounter inside the body into the current node's current value
                     enclose! { (data) text!(&options.root_selector, move |el| {
                         let mut data = data.borrow_mut();
@@ -779,6 +785,28 @@ mod tests {
         );
 
         assert_eq!(data.digest, "Kept.");
+    }
+
+    #[test]
+    fn exclude_selector_on_void_element_keeps_parent_content() {
+        let data = test_parse_with_exclusions(
+            vec![
+                "<h1>Title</h1>",
+                "<p>Before <img class='emoji' src='/emoji.png' alt='Emoji' data-pagefind-index-attrs='alt'> after</p>",
+                "<p>Kept</p>",
+            ],
+            &["img.emoji"],
+        );
+
+        assert_eq!(
+            data.digest,
+            "___PAGEFIND_AUTO_WEIGHT___7 Title. ___END_PAGEFIND_WEIGHT___ Before after. Kept."
+        );
+        // Exclude selectors suppress indexing, not metadata.
+        assert_eq!(
+            data.meta.get("image").map(String::as_str),
+            Some("/emoji.png")
+        );
     }
 
     #[test]
