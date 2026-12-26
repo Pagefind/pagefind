@@ -19,6 +19,7 @@ export class PagefindModalTrigger extends PagefindElement {
 
   buttonEl: HTMLButtonElement | null = null;
   private _userPlaceholder: string | null = null;
+  private _customContent: Node[] | null = null;
   shortcut: string = "mod+k";
   hideShortcut: boolean = false;
   compact: boolean = false;
@@ -44,8 +45,29 @@ export class PagefindModalTrigger extends PagefindElement {
 
   init(): void {
     this.readAttributes();
+    this.captureCustomContent();
     this.render();
     this.setupKeyboardShortcut();
+  }
+
+  private captureCustomContent(): void {
+    // Already captured, and now being reconnected to the page
+    if (this._customContent) return;
+
+    // A copy of a rendered trigger contains the generated button,
+    // so any custom content needs to be taken from inside it.
+    const rendered = this.querySelector(":scope > .pf-trigger-btn");
+    const source = rendered
+      ? rendered.querySelector(":scope > .pf-trigger-content")
+      : this;
+
+    const nodes = [...(source?.childNodes ?? [])];
+    const hasContent = nodes.some(
+      (node) =>
+        node instanceof Element ||
+        (node instanceof Text && node.data.trim() !== ""),
+    );
+    if (hasContent) this._customContent = nodes;
   }
 
   private readAttributes(): void {
@@ -79,7 +101,14 @@ export class PagefindModalTrigger extends PagefindElement {
     this.buttonEl.type = "button";
     this.buttonEl.setAttribute("aria-haspopup", "dialog");
     this.buttonEl.setAttribute("aria-expanded", "false");
-    this.buttonEl.setAttribute("aria-label", this.placeholder || "Search");
+
+    // Custom text should name the button itself, unless a placeholder is given
+    const hasCustomText = this._customContent?.some((node) =>
+      node instanceof Comment ? false : node.textContent?.trim(),
+    );
+    if (this._userPlaceholder || !hasCustomText) {
+      this.buttonEl.setAttribute("aria-label", this.placeholder || "Search");
+    }
 
     // Set aria-keyshortcuts with the display string
     if (this._keyBinding) {
@@ -89,16 +118,23 @@ export class PagefindModalTrigger extends PagefindElement {
       this.buttonEl.setAttribute("aria-keyshortcuts", display.aria);
     }
 
-    const icon = document.createElement("span");
-    icon.className = "pf-trigger-icon";
-    icon.setAttribute("aria-hidden", "true");
-    this.buttonEl.appendChild(icon);
+    if (this._customContent) {
+      const content = document.createElement("span");
+      content.className = "pf-trigger-content";
+      content.append(...this._customContent);
+      this.buttonEl.appendChild(content);
+    } else {
+      const icon = document.createElement("span");
+      icon.className = "pf-trigger-icon";
+      icon.setAttribute("aria-hidden", "true");
+      this.buttonEl.appendChild(icon);
 
-    if (!this.compact) {
-      const text = document.createElement("span");
-      text.className = "pf-trigger-text";
-      text.textContent = this.placeholder;
-      this.buttonEl.appendChild(text);
+      if (!this.compact) {
+        const text = document.createElement("span");
+        text.className = "pf-trigger-text";
+        text.textContent = this.placeholder;
+        this.buttonEl.appendChild(text);
+      }
     }
 
     if (!this.hideShortcut && this._keyBinding) {

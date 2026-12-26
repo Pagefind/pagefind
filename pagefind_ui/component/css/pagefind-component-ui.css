@@ -1066,6 +1066,19 @@ pagefind-modal-trigger {
     color: var(--pf-text-muted);
 }
 
+:is(*, #\#):is(*, #\#):is(*, #\#) .pf-trigger-btn:has(> .pf-trigger-content) {
+    height: auto;
+    min-height: var(--pf-input-height);
+}
+
+:is(*, #\#):is(*, #\#):is(*, #\#) .pf-trigger-content {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    text-align: start;
+}
+
 :is(*, #\#):is(*, #\#):is(*, #\#) .pf-trigger-shortcut {
     display: inline-flex;
     align-items: center;
