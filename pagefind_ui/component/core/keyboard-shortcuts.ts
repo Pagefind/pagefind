@@ -68,12 +68,28 @@ export function parseKeyBinding(bindingStr: string): KeyBinding {
   return binding;
 }
 
+/**
+ * Layouts for non-Latin scripts report their own character, e.g. `л` for the K key with a Russian
+ * layout, so the physical key is used for these. Latin layouts that move letters, such as Dvorak,
+ * are matched by character only. With Alt the key types text, so there is no fallback.
+ */
+function keyMatches(key: string, event: KeyboardEvent): boolean {
+  if (event.key.toLowerCase() === key) return true;
+
+  const isNonLatin = event.key.length === 1 && event.key.charCodeAt(0) > 127;
+  return (
+    isNonLatin &&
+    !event.altKey &&
+    /^[a-z]$/.test(key) &&
+    event.code === `Key${key.toUpperCase()}`
+  );
+}
+
 export function keyBindingMatches(
   binding: KeyBinding,
   event: KeyboardEvent,
 ): boolean {
   const isMac = detectMac();
-  const keyMatches = event.key.toLowerCase() === binding.key;
 
   // mod is platform-aware: ctrl on Windows/Linux, cmd on Mac
   const modCtrl = binding.mod ? !isMac : binding.ctrl;
@@ -84,7 +100,13 @@ export function keyBindingMatches(
   const shiftMatch = binding.shift ? event.shiftKey : !event.shiftKey;
   const altMatch = binding.alt ? event.altKey : !event.altKey;
 
-  return keyMatches && ctrlMatch && metaMatch && shiftMatch && altMatch;
+  return (
+    keyMatches(binding.key, event) &&
+    ctrlMatch &&
+    metaMatch &&
+    shiftMatch &&
+    altMatch
+  );
 }
 
 export function getShortcutDisplay(
