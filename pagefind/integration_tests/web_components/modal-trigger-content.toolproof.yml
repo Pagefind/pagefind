@@ -10,7 +10,7 @@ steps:
         <!-- Not content -->
       </pagefind-modal-trigger>
       <pagefind-modal-trigger id="text" hide-shortcut><i class="icon"></i> <b>Find a page</b></pagefind-modal-trigger>
-      <pagefind-modal-trigger id="icon" hide-shortcut><i class="icon"></i></pagefind-modal-trigger>
+      <pagefind-modal-trigger id="icon" hide-shortcut><svg aria-hidden="true"><title>Magnifier</title></svg></pagefind-modal-trigger>
       <pagefind-modal-trigger id="labelled" placeholder="Search the docs" shortcut="/"><b>Docs</b></pagefind-modal-trigger>
       <pagefind-modal></pagefind-modal>
       <script src="/pagefind/pagefind-component-ui.js" type="module"></script>
@@ -54,7 +54,7 @@ steps:
     snapshot_content: |-
       ╎empty: 1 button, content: (default), label: search, keys: (none)
       ╎text: 1 button, content: <i class="icon"></i> <b>Find a page</b>, label: (from content), keys: (none)
-      ╎icon: 1 button, content: <i class="icon"></i>, label: search, keys: (none)
+      ╎icon: 1 button, content: <svg aria-hidden="true"><title>Magnifier</title></svg>, label: search, keys: (none)
       ╎labelled: 1 button, content: <b>Docs</b>, label: Search the docs, keys: /
       ╎updated: 1 button, content: <i class="icon"></i> <b>Find a page</b>, label: (from content), keys: (none)
       ╎moved: 1 button, content: <i class="icon"></i> <b>Find a page</b>, label: (from content), keys: (none)

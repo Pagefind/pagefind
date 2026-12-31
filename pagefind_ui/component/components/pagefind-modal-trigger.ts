@@ -12,6 +12,14 @@ interface ModalComponent extends PagefindComponent {
   open?: () => void;
 }
 
+function hasCustomLabelText(node: Node): boolean {
+  if (node instanceof Text) return node.data.trim() !== "";
+  if (!(node instanceof Element) || node.matches('[aria-hidden="true"], [hidden]')) {
+    return false;
+  }
+  return Array.from(node.childNodes).some(hasCustomLabelText);
+}
+
 export class PagefindModalTrigger extends PagefindElement {
   static get observedAttributes(): string[] {
     return ["placeholder", "shortcut", "hide-shortcut", "compact"];
@@ -103,9 +111,7 @@ export class PagefindModalTrigger extends PagefindElement {
     this.buttonEl.setAttribute("aria-expanded", "false");
 
     // Custom text should name the button itself, unless a placeholder is given
-    const hasCustomText = this._customContent?.some((node) =>
-      node instanceof Comment ? false : node.textContent?.trim(),
-    );
+    const hasCustomText = this._customContent?.some(hasCustomLabelText);
     if (this._userPlaceholder || !hasCustomText) {
       this.buttonEl.setAttribute("aria-label", this.placeholder || "Search");
     }
