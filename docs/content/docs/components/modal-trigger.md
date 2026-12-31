@@ -27,6 +27,27 @@ A button that opens the associated modal.
 | `compact` | boolean | `false` | Show only the search icon, no text |
 | `instance` | string | `"default"` | Connect to a specific Pagefind instance |
 
+## Custom Content
+
+Any content placed inside the trigger replaces the default icon and text. The button itself, the keyboard shortcut, and the accessibility attributes are still handled by the component:
+
+```html
+<pagefind-modal-trigger>
+  <svg aria-hidden="true"><!-- Your icon --></svg>
+  <span>Find a page</span>
+</pagefind-modal-trigger>
+<pagefind-modal></pagefind-modal>
+```
+
+<div class="demo-box">
+<pagefind-modal-trigger instance="trigger-demo-content"><span>Find a page</span></pagefind-modal-trigger>
+<pagefind-modal instance="trigger-demo-content"></pagefind-modal>
+</div>
+
+Your content is rendered inside a `<button>`, so it should not contain links, buttons, or other interactive elements. Add `hide-shortcut` to remove the keyboard shortcut display as well.
+
+If your content has no text, such as a lone icon, the button is labelled for screen readers with the `placeholder` attribute, or its translated default.
+
 ## Keyboard Shortcut
 
 By default, the trigger listens for `Cmd+K` (Mac) or `Ctrl+K` (Windows/Linux) to open the modal. The keyboard listener is attached at the document level, so the shortcut works from anywhere on the page.

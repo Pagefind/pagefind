@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+* Component UI: Content placed inside `<pagefind-modal-trigger>` now replaces the default icon and text of the button
+
 ## v1.6.0 (November 1, 2026)
 
 
